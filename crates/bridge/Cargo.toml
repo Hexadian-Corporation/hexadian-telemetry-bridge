@@ -1,0 +1,53 @@
+[package]
+name = "hexadian-telemetry-bridge"
+description = "Relays the local telemetry of Star Citizen to the Hexadian web applications on the same computer."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# Also accepts pages served from the developer's own computer. Release builds never enable it.
+dev-origins = ["hexadian-telemetry-protocol/dev-origins"]
+
+[dependencies]
+futures-util.workspace = true
+getrandom.workspace = true
+hexadian-telemetry-protocol.workspace = true
+hexadian-telemetry-schema.workspace = true
+hyper-util.workspace = true
+prost.workspace = true
+redb.workspace = true
+sc-telemetry-client.workspace = true
+sc-telemetry-proto.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+tonic.workspace = true
+tower.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Credentials",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_System_Com",
+] }
+
+[dev-dependencies]
+sc-telemetry-mock.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

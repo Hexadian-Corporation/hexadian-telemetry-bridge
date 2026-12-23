@@ -1,0 +1,121 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    # Advisories appear without any change here.
+    - cron: "23 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  policy:
+    name: Policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Schema guard
+        run: |
+          python3 scripts/schema_guard.py
+          python3 -m unittest discover -s scripts
+
+      - name: Secrets in the whole history
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb # pragma: allowlist secret
+        run: |
+          curl -sSfLo "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner .
+
+      - name: Advisories, licences and origin of the dependencies
+        env:
+          VERSION: 0.22.3
+          SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c # pragma: allowlist secret
+        run: |
+          name="cargo-deny-${VERSION}-x86_64-unknown-linux-musl"
+          curl -sSfLo "$RUNNER_TEMP/deny.tar.gz" "https://github.com/EmbarkStudios/cargo-deny/releases/download/${VERSION}/${name}.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/deny.tar.gz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/deny.tar.gz" -C "$RUNNER_TEMP" --strip-components=1 "${name}/cargo-deny"
+          "$RUNNER_TEMP/cargo-deny" --locked check
+
+  test:
+    name: Test
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Tools
+        env:
+          PROTOC_VERSION: "37.1"
+          PROTOC_SHA256: 45c8ba4bd45cee831504da9a1bd410e5c50e3a48bf658553de5586071e7640c0 # pragma: allowlist secret
+          COV_VERSION: 0.9.4
+          COV_SHA256: dd6d75f0819ff6249a023d01d346fd82abe945ecee5157081ac6b326de6449e2 # pragma: allowlist secret
+        run: |
+          tools="$(cygpath -u "$RUNNER_TEMP")/tools"
+          mkdir -p "$tools"
+          cd "$tools"
+          curl -sSfLo protoc.zip "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-win64.zip"
+          curl -sSfLo cov.zip "https://github.com/taiki-e/cargo-llvm-cov/releases/download/v${COV_VERSION}/cargo-llvm-cov-x86_64-pc-windows-msvc.zip"
+          printf '%s  %s\n' "$PROTOC_SHA256" protoc.zip "$COV_SHA256" cov.zip | sha256sum -c
+          # The one of Windows, which reads zip files. This shell has no unzip.
+          tar="$(cygpath -u "$SYSTEMROOT")/System32/tar.exe"
+          mkdir protoc
+          "$tar" -xf protoc.zip -C protoc
+          "$tar" -xf cov.zip
+          echo "PROTOC=$(cygpath -m "$tools/protoc/bin/protoc.exe")" >> "$GITHUB_ENV"
+          cygpath -w "$tools" >> "$GITHUB_PATH"
+          rustup toolchain install
+
+      - name: Format and lint
+        run: |
+          cargo fmt --all --check
+          cargo clippy --locked --all-targets --all-features -- -D warnings
+
+      - name: Tests with coverage
+        run: cargo llvm-cov --locked --lcov --output-path lcov.info
+
+      - name: Coverage of the changed lines
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python -m pip install --quiet diff-cover==12.0.0
+          diff-cover lcov.info --compare-branch="$BASE" --fail-under=90
+
+      - name: Tests of a development build
+        run: cargo test --locked -p hexadian-telemetry-protocol -p hexadian-telemetry-bridge --features hexadian-telemetry-bridge/dev-origins
+
+      - name: The real program
+        run: cargo test --locked --test program -- --ignored
+
+      - name: The protocol for WebAssembly
+        run: cargo check --locked --target wasm32-unknown-unknown -p hexadian-telemetry-protocol
+
+      - name: The final program cannot make the game act
+        run: |
+          cargo build --locked --release -p hexadian-telemetry-bridge
+          program=target/release/hexadian-telemetry-bridge.exe
+          # The first proves that the search finds the calls that are there.
+          grep -q "GameTelemetryService/TelemetryStream" "$program"
+          ! grep -q "GameTelemetryService/TriggerGameAction" "$program"

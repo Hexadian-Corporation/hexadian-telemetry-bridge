@@ -1,0 +1,20 @@
+hexadian-telemetry-bridge
+Copyright (C) 2026 Hexadian Corporation
+
+This product includes software developed by Cloud Imperium Games.
+
+Material of the Star Citizen SDK (https://github.com/cig-oss/starcitizen-sdk), tag sc-5.0.4,
+Copyright Cloud Imperium Games, under the Star Citizen Developer Terms and Licence. Its text is in
+licenses/starcitizen-sdk/LICENSE and its notice in licenses/starcitizen-sdk/NOTICE:
+
+- crates/schema/proto/sc/game/telemetry/v1/api.proto
+- crates/schema/proto/sc/game/telemetry/v1/types.proto
+  Copied without changes.
+- The crates sc-telemetry-proto and sc-telemetry-client, linked into the program without changes, and
+  sc-telemetry-mock, used only by the tests.
+
+The licence of this repository (LICENSE) covers only its own code. It grants no right over that
+material and adds no restriction to it.
+
+This project is unofficial and independent. Roberts Space Industries and Cloud Imperium Games neither
+endorse nor support it.

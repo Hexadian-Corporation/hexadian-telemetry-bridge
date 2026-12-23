@@ -1,0 +1,11 @@
+# The one place that says which official SDK this program speaks and which game builds it accepts.
+# To change it: README.md, "Update to a new SDK tag". `scripts/schema_guard.py` checks it in CI.
+tag = "sc-5.0.4"
+schema = "sc.game.telemetry.v1"
+
+# First three numbers of the file version of the game executable. The fourth changes with every
+# rebuild of the same patch, so it is not compared.
+builds = ["5.0.205"]
+
+# Written by `schema_guard.py --accept` after the change has been checked against that game build.
+reviewed = "f8e0a7f42ab977fb0dcfbb7d82345b972b491a9b2988b0920fa622e4f05adbdd" # pragma: allowlist secret

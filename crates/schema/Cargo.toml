@@ -1,0 +1,27 @@
+[package]
+name = "hexadian-telemetry-schema"
+description = "The official telemetry schema at the pinned SDK tag: supported game builds, field paths and projection."
+version.workspace = true
+edition.workspace = true
+# Other repositories also build it, with an older compiler than this one.
+rust-version = "1.94"
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+prost.workspace = true
+prost-reflect.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[build-dependencies]
+prost.workspace = true
+protox.workspace = true
+
+[dev-dependencies]
+sc-telemetry-mock.workspace = true
+sc-telemetry-proto.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,25 @@
+[package]
+name = "hexadian-telemetry-protocol"
+description = "Messages, limits, pairing link and handshake between the bridge and a Hexadian web page."
+version.workspace = true
+edition.workspace = true
+# Other repositories also build it, with an older compiler than this one.
+rust-version = "1.94"
+license-file.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# Also accepts pages served from the developer's own computer. Release builds never enable it.
+dev-origins = []
+
+[dependencies]
+base64.workspace = true
+hmac.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
