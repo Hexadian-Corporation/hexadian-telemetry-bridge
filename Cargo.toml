@@ -31,7 +31,7 @@ tokio = { version = "1.55", features = ["io-util", "macros", "net", "rt-multi-th
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 tonic = { version = "0.14", default-features = false, features = ["channel"] }
 tower = { version = "0.5", default-features = false, features = ["util"] }
-windows-sys = "0.61"
+windows-sys = "0.101"
 
 # The official SDK. The tag is also in `crates/schema/sdk.toml`; `scripts/schema_guard.py` compares them.
 sc-telemetry-proto = { git = "https://github.com/cig-oss/starcitizen-sdk", tag = "sc-5.0.4" }
