@@ -193,7 +193,7 @@ Status: implemented
 - THEN the file no longer has their content
 
 #### Requirement: REQ-STORE-DAMAGE Damage and disk
-The content of the file MUST be checked when it is opened. A damaged file MUST be replaced and the next page told, also after a restart. A file that is busy or that the disk refuses MUST NOT be replaced. The content of the records MUST be read one record at a time when the file is opened, and the space that an origin uses MUST be the same before and after closing it, whatever numbers the records hold. A cursor MUST NOT be used twice in one epoch. A full origin keeps room for the other and for consent records, which are at most 128 of 1 KiB for each origin.
+The content of the file MUST be checked when it is opened. A damaged file MUST be replaced and the next page told, also after a restart. A file that is busy or that the disk refuses MUST NOT be replaced. The content of the records MUST be read one record at a time when the file is opened, and the space that an origin uses MUST be the same before and after closing it, whatever numbers the records hold (no test measures the memory). A cursor MUST NOT be used twice in one epoch. A full origin keeps room for the other and for consent records, which are at most 128 of 1 KiB for each origin.
 
 Status: implemented
 
