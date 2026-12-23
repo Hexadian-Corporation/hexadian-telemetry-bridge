@@ -13,6 +13,7 @@ use hexadian_telemetry_schema::{FieldPath, PathError, SCHEMA, SDK_TAG, signals};
 use sc_telemetry_client::Passphrase;
 use serde_json::Value;
 use tokio::{
+    io::AsyncReadExt,
     net::TcpStream,
     time::{Instant, timeout},
 };
@@ -153,6 +154,10 @@ impl Session {
             if self.socket.close(Some(frame)).await.is_ok() {
                 // The page answers the close; without waiting, it could lose it.
                 while let Some(Ok(_)) = self.socket.next().await {}
+                // After an error nothing more is read there. Windows cuts a connection that is closed
+                // with something unread, and the page would lose the close.
+                let mut rest = [0; 4096];
+                while let Ok(1..) = self.socket.get_mut().read(&mut rest).await {}
             }
         })
         .await;

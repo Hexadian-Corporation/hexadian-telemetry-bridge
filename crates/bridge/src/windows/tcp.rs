@@ -35,6 +35,8 @@ pub fn bind_exclusive(port: u16) -> io::Result<TcpListener> {
     socket.listen(64)
 }
 
+/// Windows does not give the number of a process to another while a socket that it made is open, even if
+/// it ended and another process holds the socket.
 struct Row {
     state: u32,
     local: SocketAddrV4,
@@ -42,7 +44,7 @@ struct Row {
     process: u32,
 }
 
-/// The process that listens on this port and would receive a connection to `127.0.0.1`.
+/// The process that made the socket that listens on this port and would receive a connection to `127.0.0.1`.
 pub fn listener(port: u16) -> Option<u32> {
     let listening = |address: Ipv4Addr| {
         rows()
