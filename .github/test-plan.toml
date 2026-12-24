@@ -1,0 +1,36 @@
+# The one place that configures how the tests are split. `scripts/test_plan.py` makes the plan from the
+# tests that exist; there is no list of them here.
+
+# How long the tests of a shard should take, and how long one is counted.
+target_seconds = 30
+seconds_per_test = 0.5
+
+# The lowest coverage of all lines, and of the lines that a pull request changes.
+floor = 85
+changed_lines = 90
+
+# Each way of compiling whose tests run.
+[builds.released]
+arguments = []
+
+[builds.development]
+arguments = ["-p", "hexadian-telemetry-protocol", "-p", "hexadian-telemetry-bridge", "--features", "hexadian-telemetry-bridge/dev-origins"]
+
+# What tests need, and where that is. A test belongs to the first class whose `tests` matches
+# "<crate>::<binary> <test>", and to the last one, without `tests`, if no other does.
+[[classes]]
+name = "alone"
+why = "The real program and its window, with the folder, port, pipe and screen of the user: one at a time."
+runs_on = "windows-latest"
+tests = '^hexadian-telemetry-bridge(::program | windows::window::)'
+threads = 1
+# These are marked `#[ignore]` so that nobody runs them on their own computer without wanting to.
+ignored = true
+
+[[classes]]
+name = "windows"
+why = "The program exists only for Windows."
+runs_on = "windows-latest"
+
+# Tests that do not run on purpose: `"<crate>::<binary> <test>" = "reason"`.
+[skips]

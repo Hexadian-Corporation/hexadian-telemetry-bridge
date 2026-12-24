@@ -12,6 +12,8 @@ mod session;
 mod store;
 mod vault;
 #[cfg(windows)]
+pub mod welcome;
+#[cfg(windows)]
 pub mod windows;
 
 pub use host::{Host, Listener};

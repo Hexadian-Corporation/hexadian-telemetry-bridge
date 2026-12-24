@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- `scripts/package.py` fills what is between braces. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 rescap">
+  <Identity Name="{name}" Publisher="{publisher}" Version="{version}" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Hexadian Telemetry Bridge</DisplayName>
+    <PublisherDisplayName>{publisher_name}</PublisherDisplayName>
+    <Logo>images\store.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-us" />
+    <Resource Language="es-es" />
+  </Resources>
+  <Applications>
+    <Application Id="Bridge" Executable="hexadian-telemetry-bridge.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Hexadian Telemetry Bridge"
+        Description="Lets the Hexadian pages open on this computer read the telemetry of Star Citizen. Unofficial."
+        BackgroundColor="transparent"
+        Square150x150Logo="images\medium.png"
+        Square44x44Logo="images\small.png" />
+      <Extensions>
+        <!-- The link is one argument, in quotes: nothing in it can become another one. -->
+        <uap3:Extension Category="windows.protocol">
+          <uap3:Protocol Name="hexadian-telemetry" Parameters="&quot;%1&quot;" />
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <!-- A normal program of the user: a package without it could not reach the game on this computer. -->
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

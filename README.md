@@ -16,7 +16,7 @@ This repository is public so that anyone can read the code that runs on their co
 - Keeps **one store on your computer** with the records that the two Hexadian sites write, such as a
   contract you finished, so that either site can show them. You can delete one, a kind or all of them
   from the site.
-- Starts when you press "Connect" on the site, and stops when you tell it to or after two minutes with
+- Starts when you press "Connect" on the site (opened by hand it only says what it is), and stops when you tell it to or after two minutes with
   no Hexadian page open.
 
 ## What it does not do
@@ -46,11 +46,47 @@ This repository is public so that anyone can read the code that runs on their co
 
 What a Hexadian site does with the fields it receives is explained on that site.
 
-Privacy and support: through the Hexadian site you use it from. Security problems: `SECURITY.md`.
+Privacy and support: arkaivos@hexadian.com. Security problems: `SECURITY.md`.
 
 ## Status
 
-In development. There is no released version yet.
+In development. There is no released version yet. It will be in the Microsoft Store, which signs it.
+
+## Install, update and remove
+
+Windows installs it for your user, without administrator rights. It adds the program and the link
+`hexadian-telemetry://`, which lets the site start it. No service, no scheduled task, nothing in the
+folder of the game.
+
+How many clicks it takes (the ones of the Store, to be confirmed with its first version):
+
+| Step | Clicks | Why |
+|---|---|---|
+| Install, from the Hexadian page | 2 | The button of the page, and "Install" in the window of Windows |
+| Turn on Game Telemetry in the game: Options > Comms, FOIP, VR & Head Tracking | In the game | Only you may change the options of the game |
+| Copy the passphrase of the game to the page | In the game and the page | The bridge does not read the files of the game |
+| "Connect" on the page, and "Open" in the question of the browser | 2 | A browser asks before it starts a program |
+| "Allow" in the other question of the browser, the first time on each site | 1 | A browser asks before a site connects to your computer |
+
+The Store updates it, and an update keeps your data. Removing it from Windows deletes the program, the
+link, the records and the connected sites. If you asked it to remember the passphrase, press "Forget" on
+the page before: Windows does not delete that one.
+
+## Check what you run
+
+The same code gives the same program, byte by byte. With the tools of "Build and test", on Windows:
+
+1. Take the code of the version: `git checkout v1.2.3`.
+2. `python scripts/build_release.py --out check` builds the program and writes its SHA-256 sum.
+3. Compare it with `SHA256SUMS` of that release, and with the program that the Store installed:
+
+   ```powershell
+   Get-FileHash "$((Get-AppxPackage *TelemetryBridge*).InstallLocation)\hexadian-telemetry-bridge.exe"
+   ```
+
+The tools also have to be the same, the linker of Visual Studio and the Windows SDK included: `BUILT-WITH.txt` of the release
+says their versions, and step 2 writes the ones that you have used in a file with that name. Without
+building anything, `gh attestation verify` says which commit and workflow made the file.
 
 ## How it works
 
@@ -72,9 +108,38 @@ the `PROTOC` variable.
 ```text
 cargo test
 cargo clippy --all-targets -- -D warnings
-cargo test --test program -- --ignored    # the real program: uses its real folder, port and pipe
+cargo test -- --ignored                   # the real program: uses its real folder, port, pipe and screen
 python scripts/schema_guard.py
+python -m unittest discover -s scripts
 ```
+
+### How the tests run in the continuous integration
+
+`scripts/test_plan.py` makes the plan on each run from the tests that exist. A new test enters it by
+itself: no workflow and no list has to change.
+
+- `.github/test-plan.toml` is the only configuration: how the tests are compiled, how long a shard takes,
+  the lowest coverage, and the classes.
+- A class says what its tests need and on which computer that is. A test that needs something special goes
+  to its class by its name, with `tests`. One marked `#[ignore]` needs a class that runs it, or a reason in
+  `[skips]`; without either, there is no plan.
+- No test is added as a step of a workflow. `scripts/test_test_plan.py` fails if one is. Two are outside
+  the plan: the tests of the scripts, and `scripts/test_install.ps1`, which installs the real package and
+  trusts a certificate, so it has a computer of its own.
+- The examples of the documentation of Rust are not tests here: the plan does not see them, so each crate
+  turns them off.
+- A merge needs two checks: `Policy` and `Test`. `Test` fails if any other job failed or did not run, if a
+  planned test did not run or pass, or if the coverage is low. No shard is a required check.
+
+The tests are compiled once, with `cargo nextest archive`, and each shard runs its part.
+
+### Release
+
+1. The version, in `Cargo.toml`, and the values of the Store, in `packaging/identity.toml`, enter with a
+   pull request.
+2. A tag `v` and that version, in `main`, which only the owner of the repository can make, runs `.github/workflows/release.yml`. It builds the program
+   twice, compares both, makes the package and publishes everything in a release of this repository.
+3. The package is given to the Microsoft Store from outside this repository.
 
 ### Update to a new SDK tag
 

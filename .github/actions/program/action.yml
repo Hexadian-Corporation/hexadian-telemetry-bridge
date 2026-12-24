@@ -1,0 +1,21 @@
+name: Program
+description: Builds the program that is released, in `program`. The second copy is built in another folder and with another home of cargo.
+inputs:
+  copy:
+    description: first or second
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/tools
+    - shell: bash
+      env:
+        COPY: ${{ inputs.copy }}
+      run: |
+        out="$GITHUB_WORKSPACE/program"
+        if [ "$COPY" = second ]; then
+          export CARGO_HOME="$RUNNER_TEMP/another/home"
+          git worktree add --detach "$RUNNER_TEMP/another/folder/of/the/code"
+          cd "$RUNNER_TEMP/another/folder/of/the/code"
+        fi
+        python scripts/build_release.py --out "$out"

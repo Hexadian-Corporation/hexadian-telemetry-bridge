@@ -1,0 +1,6 @@
+# Who the package says it is. The Store gives these values when the name of the application is reserved,
+# and signs the package. Until then they are only for tests, and nothing can be released with them.
+store = false
+name = "Hexadian.TelemetryBridge.Test"
+publisher = "CN=Hexadian Telemetry Bridge Test"
+publisher_name = "Hexadian"

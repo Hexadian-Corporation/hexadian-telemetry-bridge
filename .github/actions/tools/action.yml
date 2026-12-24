@@ -1,0 +1,31 @@
+name: Tools
+description: The compiler and the tools of the tests, each one of a known version, on Windows.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PROTOC_VERSION: "37.1"
+        PROTOC_SHA256: 45c8ba4bd45cee831504da9a1bd410e5c50e3a48bf658553de5586071e7640c0 # pragma: allowlist secret
+        COV_VERSION: 0.9.4
+        COV_SHA256: dd6d75f0819ff6249a023d01d346fd82abe945ecee5157081ac6b326de6449e2 # pragma: allowlist secret
+        NEXTEST_VERSION: 0.9.154
+        NEXTEST_SHA256: 5e12f72b603894c6e0a2b2b8c4421e1a3009633ff6ef49be8c85be61f43a9e83 # pragma: allowlist secret
+      run: |
+        tools="$(cygpath -u "$RUNNER_TEMP")/tools"
+        mkdir -p "$tools"
+        cd "$tools"
+        curl -sSfLo protoc.zip "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-win64.zip"
+        curl -sSfLo cov.zip "https://github.com/taiki-e/cargo-llvm-cov/releases/download/v${COV_VERSION}/cargo-llvm-cov-x86_64-pc-windows-msvc.zip"
+        curl -sSfLo nextest.zip "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${NEXTEST_VERSION}/cargo-nextest-${NEXTEST_VERSION}-x86_64-pc-windows-msvc.zip"
+        printf '%s  %s\n' "$PROTOC_SHA256" protoc.zip "$COV_SHA256" cov.zip "$NEXTEST_SHA256" nextest.zip | sha256sum -c
+        # The one of Windows, which reads zip files. This shell has no unzip.
+        tar="$(cygpath -u "$SYSTEMROOT")/System32/tar.exe"
+        mkdir protoc
+        "$tar" -xf protoc.zip -C protoc
+        "$tar" -xf cov.zip
+        "$tar" -xf nextest.zip
+        echo "PROTOC=$(cygpath -m "$tools/protoc/bin/protoc.exe")" >> "$GITHUB_ENV"
+        cygpath -w "$tools" >> "$GITHUB_PATH"
+        cd "$GITHUB_WORKSPACE" # where rust-toolchain.toml says which one
+        rustup toolchain install

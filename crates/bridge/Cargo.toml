@@ -12,6 +12,9 @@ publish.workspace = true
 # Also accepts pages served from the developer's own computer. Release builds never enable it.
 dev-origins = ["hexadian-telemetry-protocol/dev-origins"]
 
+[lib]
+doctest = false # the plan of the tests does not see examples
+
 [dependencies]
 futures-util.workspace = true
 getrandom.workspace = true
@@ -33,6 +36,7 @@ tower.workspace = true
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_NetworkManagement_IpHelper",
     "Win32_Networking_WinSock",
     "Win32_Security",
@@ -42,6 +46,7 @@ windows-sys = { workspace = true, features = [
     "Win32_System_Pipes",
     "Win32_System_Threading",
     "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
     "Win32_System_Com",
 ] }
 

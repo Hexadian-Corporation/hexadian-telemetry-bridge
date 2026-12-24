@@ -13,6 +13,9 @@ publish.workspace = true
 # Also accepts pages served from the developer's own computer. Release builds never enable it.
 dev-origins = []
 
+[lib]
+doctest = false # the plan of the tests does not see examples
+
 [dependencies]
 base64.workspace = true
 hmac.workspace = true
