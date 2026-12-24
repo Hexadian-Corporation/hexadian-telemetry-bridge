@@ -104,7 +104,7 @@ Status: implemented
 - THEN the answer is the error personal_field
 
 #### Requirement: REQ-SCHEMA-RELAY Values pass unchanged
-Each connection MUST receive only the fields it named, with the values of the protobuf JSON mapping. A field that the game did not send is missing. The details of the tracked contract, which the game sends once per revision, MUST be in every frame of that revision. Unknown fields are ignored without failing.
+Each connection MUST receive only the fields it named, with the values of the protobuf JSON mapping. A field that the game did not send is missing. The details of the tracked contract, which the game sends once per revision, MUST be in every frame of that revision. Unknown fields are ignored without failing. How the fields behave in the game, with the source of each fact, is in `docs/telemetry-contract.md`; a change of the SDK tag MUST review it.
 
 Status: implemented
 
