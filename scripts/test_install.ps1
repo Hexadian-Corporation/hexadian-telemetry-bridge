@@ -70,6 +70,9 @@ $files = Get-ChildItem $store -File -Recurse
 $before = $files | Get-FileHash | ForEach-Object Hash
 Add-AppxPackage $New
 $updated = Get-AppxPackage $name
+# Windows does not say it any more once the package is removed.
+$program = [string]$updated.InstallLocation
+Assert (Test-Path $program) 'its program is where Windows says'
 Assert ([version]$updated.Version -gt [version]$installed.Version) 'it is updated'
 $after = Get-ChildItem $store -File -Recurse | Get-FileHash | ForEach-Object Hash
 Assert ($before.Count -gt 0 -and -not (Compare-Object $before $after)) 'the update keeps the store'
@@ -81,6 +84,6 @@ Stop-Bridge
 Get-AppxPackage $name | Remove-AppxPackage
 Assert (-not (Get-AppxPackage $name)) 'it is removed'
 Assert (Wait-Until { -not (Test-Path $data) }) 'its data is removed'
-Assert (Wait-Until { -not (Test-Path $updated.InstallLocation) }) 'its program is removed'
+Assert (Wait-Until { -not (Test-Path $program) }) 'its program is removed'
 $classes = Get-ChildItem 'HKCU:\Software\Classes' -ErrorAction SilentlyContinue | Where-Object PSChildName -eq $scheme
 Assert (-not $classes) 'the link is not registered'
