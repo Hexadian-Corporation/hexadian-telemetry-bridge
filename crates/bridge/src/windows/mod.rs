@@ -6,6 +6,7 @@ mod tcp;
 mod user;
 mod vault;
 mod version;
+mod window;
 
 use std::net::SocketAddrV4;
 
@@ -13,6 +14,7 @@ pub use folder::local_data;
 pub use pipe::{Instance, PipeServer, claim};
 pub use tcp::{bind_exclusive, tcp_ends};
 pub use vault::CredentialManager;
+pub use window::show_welcome;
 
 use crate::{Host, Listener};
 

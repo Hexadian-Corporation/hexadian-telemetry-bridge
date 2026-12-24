@@ -25,7 +25,9 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     use hexadian_telemetry_bridge::{
         Arrival, Bridge, Config,
-        windows::{CredentialManager, Instance, Windows, bind_exclusive, claim, local_data},
+        windows::{
+            CredentialManager, Instance, Windows, bind_exclusive, claim, local_data, show_welcome,
+        },
     };
     use hexadian_telemetry_protocol::{Link, PORT};
     use tokio::sync::mpsc;
@@ -39,7 +41,10 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut arguments = std::env::args().skip(1);
     let link = match (arguments.next(), arguments.next()) {
-        (None, _) => Link::Start,
+        (None, _) => {
+            show_welcome();
+            return Ok(());
+        }
         (Some(text), None) => Link::parse(&text)?,
         (Some(_), Some(_)) => return Err("more than one argument".into()),
     };

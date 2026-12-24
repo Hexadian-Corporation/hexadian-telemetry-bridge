@@ -20,6 +20,8 @@ jobs:
     name: Policy
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      builds: ${{ steps.builds.outputs.list }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -27,9 +29,14 @@ jobs:
           persist-credentials: false
 
       - name: Schema guard
-        run: |
-          python3 scripts/schema_guard.py
-          python3 -m unittest discover -s scripts
+        run: python3 scripts/schema_guard.py
+
+      - name: Tests of the scripts
+        run: python3 -m unittest discover -s scripts
+
+      - name: The ways of compiling, of .github/test-plan.toml
+        id: builds
+        run: echo "list=$(python3 scripts/test_plan.py builds)" >> "$GITHUB_OUTPUT"
 
       - name: Secrets in the whole history
         env:
@@ -52,70 +59,230 @@ jobs:
           tar -xzf "$RUNNER_TEMP/deny.tar.gz" -C "$RUNNER_TEMP" --strip-components=1 "${name}/cargo-deny"
           "$RUNNER_TEMP/cargo-deny" --locked check
 
-  test:
-    name: Test
+  lint:
+    name: Format and lint
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-
-      - name: Tools
-        env:
-          PROTOC_VERSION: "37.1"
-          PROTOC_SHA256: 45c8ba4bd45cee831504da9a1bd410e5c50e3a48bf658553de5586071e7640c0 # pragma: allowlist secret
-          COV_VERSION: 0.9.4
-          COV_SHA256: dd6d75f0819ff6249a023d01d346fd82abe945ecee5157081ac6b326de6449e2 # pragma: allowlist secret
-        run: |
-          tools="$(cygpath -u "$RUNNER_TEMP")/tools"
-          mkdir -p "$tools"
-          cd "$tools"
-          curl -sSfLo protoc.zip "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-win64.zip"
-          curl -sSfLo cov.zip "https://github.com/taiki-e/cargo-llvm-cov/releases/download/v${COV_VERSION}/cargo-llvm-cov-x86_64-pc-windows-msvc.zip"
-          printf '%s  %s\n' "$PROTOC_SHA256" protoc.zip "$COV_SHA256" cov.zip | sha256sum -c
-          # The one of Windows, which reads zip files. This shell has no unzip.
-          tar="$(cygpath -u "$SYSTEMROOT")/System32/tar.exe"
-          mkdir protoc
-          "$tar" -xf protoc.zip -C protoc
-          "$tar" -xf cov.zip
-          echo "PROTOC=$(cygpath -m "$tools/protoc/bin/protoc.exe")" >> "$GITHUB_ENV"
-          cygpath -w "$tools" >> "$GITHUB_PATH"
-          rustup toolchain install
-
-      - name: Format and lint
-        run: |
+      - uses: ./.github/actions/tools
+      - run: |
           cargo fmt --all --check
           cargo clippy --locked --all-targets --all-features -- -D warnings
+      - name: The protocol for WebAssembly
+        run: cargo check --locked --target wasm32-unknown-unknown -p hexadian-telemetry-protocol
 
-      - name: Tests with coverage
-        run: cargo llvm-cov --locked --lcov --output-path lcov.info
+  compile:
+    name: Compile the tests (${{ matrix.build.name }})
+    needs: policy
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        build: ${{ fromJSON(needs.policy.outputs.builds) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/tools
+      - env:
+          NAME: ${{ matrix.build.name }}
+          ARGUMENTS: ${{ matrix.build.arguments }}
+        run: |
+          read -ra arguments <<< "$ARGUMENTS"
+          mkdir -p compiled lists
+          cargo llvm-cov nextest-archive --locked --archive-file "compiled/$NAME.tar.zst" "${arguments[@]}"
+          cargo nextest list --archive-file "compiled/$NAME.tar.zst" --run-ignored all --message-format json > "lists/$NAME.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compiled-${{ matrix.build.name }}
+          path: compiled
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: list-${{ matrix.build.name }}
+          path: lists
+          retention-days: 1
+          if-no-files-found: error
 
+  plan:
+    name: Plan
+    needs: compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: list-*
+          path: lists
+          merge-multiple: true
+      - id: plan
+        run: |
+          python3 scripts/test_plan.py plan --lists lists > plan.json
+          echo "shards=$(jq -c '[.shards[] | {id, build, runs_on, threads}]' plan.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plan
+          path: plan.json
+          if-no-files-found: error
+
+  shard:
+    name: Shard ${{ matrix.shard.id }}
+    needs: plan
+    runs-on: ${{ matrix.shard.runs_on }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/tools
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: compiled-${{ matrix.shard.build }}
+          path: compiled
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plan
+      - env:
+          SHARD: ${{ matrix.shard.id }}
+          BUILD: ${{ matrix.shard.build }}
+          THREADS: ${{ matrix.shard.threads }}
+        run: |
+          mkdir -p results
+          tests="$(python scripts/test_plan.py filter --plan plan.json --shard "$SHARD")"
+          threads=()
+          if [ "$THREADS" != 0 ]; then threads=(--test-threads "$THREADS"); fi
+          cargo llvm-cov nextest --archive-file "compiled/$BUILD.tar.zst" --lcov --output-path results/lcov.info --profile ci --run-ignored all "${threads[@]}" -E "$tests"
+      - name: Keep the report
+        if: ${{ !cancelled() }}
+        run: cp "$(find target -name junit.xml | head -1)" results/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: results-${{ matrix.shard.id }}
+          path: results
+          if-no-files-found: error
+
+  program:
+    name: Program, build ${{ matrix.copy }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Two computers and two folders: the bytes must be the same.
+        copy: [first, second]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/tools
+      - env:
+          COPY: ${{ matrix.copy }}
+        run: python scripts/build_release.py --out program --target-dir "target/$COPY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: program-${{ matrix.copy }}
+          path: program
+          if-no-files-found: error
+
+  install:
+    name: Install, update and remove
+    needs: program
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: program-first
+          path: program
+      - run: |
+          rustup toolchain install
+          for version in 0.1.0 0.1.1; do
+            python scripts/package.py --program program/hexadian-telemetry-bridge.exe --out package --version "$version"
+          done
+      - shell: powershell
+        run: scripts/test_install.ps1 -Old package/hexadian-telemetry-bridge-0.1.0.msix -New package/hexadian-telemetry-bridge-0.1.1.msix
+
+  # The one check of the tests that a merge needs. It fails if anything before it did not end well.
+  test:
+    name: Test
+    if: always()
+    needs: [policy, lint, compile, plan, shard, program, install]
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Everything before ended well
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do [ "$result" = success ] || exit 1; done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plan
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: results-*
+          path: results
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: program-*
+          path: programs
+      - name: Both builds are the same program
+        run: |
+          cmp programs/program-first/hexadian-telemetry-bridge.exe programs/program-second/hexadian-telemetry-bridge.exe
+          sha256sum programs/program-first/hexadian-telemetry-bridge.exe
+      - name: Every planned test ran and passed
+        run: |
+          for folder in results/results-*; do mv "$folder" "results/${folder#results/results-}"; done
+          python scripts/test_plan.py gate --plan plan.json --results results > summary.md && passed=0 || passed=1
+          tee -a "$GITHUB_STEP_SUMMARY" < summary.md
+          exit "$passed"
       - name: Coverage of the changed lines
         if: github.event_name == 'pull_request'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           python -m pip install --quiet diff-cover==12.0.0
-          diff-cover lcov.info --compare-branch="$BASE" --fail-under=90
-
-      - name: Tests of a development build
-        run: cargo test --locked -p hexadian-telemetry-protocol -p hexadian-telemetry-bridge --features hexadian-telemetry-bridge/dev-origins
-
-      - name: The real program
-        run: cargo test --locked --test program -- --ignored
-
-      - name: The protocol for WebAssembly
-        run: cargo check --locked --target wasm32-unknown-unknown -p hexadian-telemetry-protocol
-
-      - name: The final program cannot make the game act
-        run: |
-          cargo build --locked --release -p hexadian-telemetry-bridge
-          program=target/release/hexadian-telemetry-bridge.exe
-          # The first proves that the search finds the calls that are there.
-          grep -q "GameTelemetryService/TelemetryStream" "$program"
-          ! grep -q "GameTelemetryService/TriggerGameAction" "$program"
+          diff-cover results/*/lcov.info --compare-branch="$BASE" --fail-under="$(python scripts/test_plan.py changed-lines)" --format markdown:changed.md
+          cat changed.md >> "$GITHUB_STEP_SUMMARY"

@@ -82,8 +82,15 @@ The player presses "Connect" on the site. The page creates `S`, 32 random bytes,
 hexadian-telemetry://pair?v=1&origin=https%3A%2F%2Fhauling.hexadian.com&s=<S in base64url>
 ```
 
-The operating system starts the bridge with that text as its only argument. With no argument, or with
-`hexadian-telemetry://start?v=1`, the bridge starts without pairing.
+The operating system starts the bridge with that text as its only argument. With
+`hexadian-telemetry://start?v=1` it starts without pairing. With no argument, which is what happens when the
+player opens it by hand, it does not start: it says what it is and offers to open the site.
+
+A page cannot know whether the bridge is installed. It opens the link and tries port 42942: if nothing
+answers in ten seconds, it offers the installation again. The false cases are a player who is still
+reading the question of the browser or who refused it, a computer that is slow to start the program, and a
+browser that blocks the connection to this computer. So the page says that the bridge does not answer, not
+that it is missing, and keeps trying.
 
 If a bridge is already running for this user, the new process hands it the text over a named pipe and
 exits. The pipe name contains the user's SID; it is created with `FILE_FLAG_FIRST_PIPE_INSTANCE`,
