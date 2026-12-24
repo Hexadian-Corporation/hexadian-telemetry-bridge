@@ -17,7 +17,10 @@ use hexadian_telemetry_protocol::{Bytes, Link, Origin, PORT, handshake::Pairing}
 use serde_json::json;
 
 fn program() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_hexadian-telemetry-bridge"))
+    // Where it is now: the tests may run on another computer than the one that compiled them.
+    let name = "CARGO_BIN_EXE_hexadian-telemetry-bridge"; // pragma: allowlist secret
+    let here = std::env::var_os(name);
+    Command::new(here.unwrap_or_else(|| env!("CARGO_BIN_EXE_hexadian-telemetry-bridge").into()))
 }
 
 fn link(origin: Origin, secret: u8) -> String {

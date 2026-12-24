@@ -29,8 +29,8 @@ $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\s
 $certificate = New-SelfSignedCertificate -Type Custom -Subject 'CN=Hexadian Telemetry Bridge Test' -KeyUsage DigitalSignature `
     -CertStoreLocation Cert:\CurrentUser\My -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'
 $file = Join-Path $env:RUNNER_TEMP 'test.cer'
-Export-Certificate $certificate -FilePath $file | Out-Null
-Import-Certificate $file -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+Export-Certificate -Cert $certificate -FilePath $file | Out-Null
+Import-Certificate -FilePath $file -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 foreach ($package in $Old, $New) {
     & $signtool.FullName sign /fd SHA256 /sha1 $certificate.Thumbprint $package | Out-Null
     Assert ($LASTEXITCODE -eq 0) 'the test signature'
