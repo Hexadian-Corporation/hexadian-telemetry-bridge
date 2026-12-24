@@ -16,6 +16,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TRIPLE = "x86_64-pc-windows-msvc"
 PROGRAM = "hexadian-telemetry-bridge.exe"
+TOOLS = "BUILT-WITH.txt"
 SYSTEM_FOLDER_ONLY = 0x800  # LOAD_LIBRARY_SEARCH_SYSTEM32
 LOAD_CONFIG = 10
 IMPORTS = 1
@@ -33,6 +34,10 @@ def flags(root: pathlib.Path, target: pathlib.Path, home: pathlib.Path, rustup: 
     ]
 
 
+class BuildError(Exception):
+    """What was used to build cannot be known."""
+
+
 class Program:
     """The few parts of a 64-bit Windows program that the checks look at."""
 
@@ -45,6 +50,7 @@ class Program:
         optional = pe + 24
         if struct.unpack_from("<H", data, optional)[0] != 0x20B:
             raise ValueError("not a 64-bit program")
+        self.linker = (data[optional + 2], data[optional + 3])
         self.directories = optional + 112
         self.sections = [struct.unpack_from("<4I", data, optional + size + 40 * i + 8) for i in range(count)]
 
@@ -95,13 +101,28 @@ def problems(data: bytes, private: list[str]) -> list[str]:
 
 
 def linkers() -> list[str]:
-    """The versions of the linker that are installed: the last one is used, and it changes the bytes."""
+    """The versions of the linker that are installed."""
     finder = pathlib.Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Microsoft Visual Studio/Installer/vswhere.exe"
     if not finder.exists():
-        return []
+        raise BuildError("the finder of Visual Studio is not installed")
     pattern = "VC/Tools/MSVC/*/bin/Hostx64/x64/link.exe"
     found = subprocess.run([finder, "-latest", "-products", "*", "-find", pattern], capture_output=True, text=True, check=False)
+    if found.returncode:
+        raise BuildError(f"the finder of Visual Studio failed: {found.stdout}{found.stderr}")
     return re.findall(r"MSVC\\([\d.]+)\\", found.stdout)
+
+
+def used(linker: tuple[int, int], installed: list[str]) -> str:
+    """The whole version of the linker that a program says that made it: it changes the bytes."""
+    found = [version for version in installed if version.split(".")[:2] == [str(linker[0]), f"{linker[1]:02}"]]
+    if len(found) != 1:
+        raise BuildError(f"the linker {linker[0]}.{linker[1]:02} is not one of the installed ones: {', '.join(installed)}")
+    return found[0]
+
+
+def said(*command: str) -> str:
+    """What a tool says its version is."""
+    return subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE, text=True, check=True).stdout.strip()
 
 
 def main() -> int:
@@ -114,6 +135,7 @@ def main() -> int:
     home = pathlib.Path(os.environ.get("CARGO_HOME", user / ".cargo")).resolve()
     rustup = pathlib.Path(os.environ.get("RUSTUP_HOME", user / ".rustup")).resolve()
     environment = {name: value for name, value in os.environ.items() if name != "RUSTFLAGS"}
+    environment["CARGO_HOME"] = str(home)
     environment["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(flags(ROOT, target, home, rustup))
     subprocess.run(
         ["cargo", "build", "--locked", "--release", "--target", TRIPLE, "--target-dir", str(target), "-p", "hexadian-telemetry-bridge"],
@@ -126,7 +148,14 @@ def main() -> int:
         return 1
     options.out.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(built, options.out / PROGRAM)
-    print(f"linker of Visual Studio: {', '.join(linkers()) or 'unknown'}")
+    try:
+        linker = used(Program(data).linker, linkers())
+    except BuildError as error:
+        print(f"build: {error}", file=sys.stderr)
+        return 1
+    tools = [said("rustc", "--version"), said(os.environ.get("PROTOC", "protoc"), "--version"), f"linker of Visual Studio {linker}"]
+    (options.out / TOOLS).write_text("\n".join(tools) + "\n", encoding="utf-8", newline="\n")
+    print("\n".join(tools))
     print(f"{hashlib.sha256(data).hexdigest()}  {PROGRAM}")
     return 0
 

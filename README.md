@@ -66,6 +66,7 @@ How many clicks it takes (the ones of the Store, to be confirmed with its first 
 | Turn on Game Telemetry in the game: Options > Comms, FOIP, VR & Head Tracking | In the game | Only you may change the options of the game |
 | Copy the passphrase of the game to the page | In the game and the page | The bridge does not read the files of the game |
 | "Connect" on the page, and "Open" in the question of the browser | 2 | A browser asks before it starts a program |
+| "Allow" in the other question of the browser, the first time on each site | 1 | A browser asks before a site connects to your computer |
 
 The Store updates it, and an update keeps your data. Removing it from Windows deletes the program, the
 link, the records and the connected sites. If you asked it to remember the passphrase, press "Forget" on
@@ -83,7 +84,8 @@ The same code gives the same program, byte by byte. With the tools of "Build and
    Get-FileHash "$((Get-AppxPackage *TelemetryBridge*).InstallLocation)\hexadian-telemetry-bridge.exe"
    ```
 
-The linker of Visual Studio also has to be the same. The log of the release says which one it was. Without
+The tools also have to be the same, the linker of Visual Studio included: `BUILT-WITH.txt` of the release
+says their versions, and step 2 writes the ones that you have used in a file with that name. Without
 building anything, `gh attestation verify` says which commit and workflow made the file.
 
 ## How it works
@@ -121,7 +123,11 @@ itself: no workflow and no list has to change.
 - A class says what its tests need and on which computer that is. A test that needs something special goes
   to its class by its name, with `tests`. One marked `#[ignore]` needs a class that runs it, or a reason in
   `[skips]`; without either, there is no plan.
-- No test is added as a step of a workflow. `scripts/test_test_plan.py` fails if one is.
+- No test is added as a step of a workflow. `scripts/test_test_plan.py` fails if one is. Two are outside
+  the plan: the tests of the scripts, and `scripts/test_install.ps1`, which installs the real package and
+  trusts a certificate, so it has a computer of its own.
+- The examples of the documentation of Rust are not tests here: the plan does not see them, and the same
+  file fails if there is one.
 - A merge needs two checks: `Policy` and `Test`. `Test` fails if any other job failed or did not run, if a
   planned test did not run or pass, or if the coverage is low. No shard is a required check.
 
@@ -131,7 +137,7 @@ The tests are compiled once, with `cargo nextest archive`, and each shard runs i
 
 1. The version, in `Cargo.toml`, and the values of the Store, in `packaging/identity.toml`, enter with a
    pull request.
-2. A tag `v` and that version, in `main`, runs `.github/workflows/release.yml`. It builds the program
+2. A tag `v` and that version, in `main`, which only the owner of the repository can make, runs `.github/workflows/release.yml`. It builds the program
    twice, compares both, makes the package and publishes everything in a release of this repository.
 3. The package is given to the Microsoft Store from outside this repository.
 

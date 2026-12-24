@@ -27,4 +27,5 @@ runs:
         "$tar" -xf nextest.zip
         echo "PROTOC=$(cygpath -m "$tools/protoc/bin/protoc.exe")" >> "$GITHUB_ENV"
         cygpath -w "$tools" >> "$GITHUB_PATH"
+        cd "$GITHUB_WORKSPACE" # where rust-toolchain.toml says which one
         rustup toolchain install

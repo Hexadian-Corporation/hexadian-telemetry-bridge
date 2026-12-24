@@ -36,7 +36,9 @@ jobs:
 
       - name: The ways of compiling, of .github/test-plan.toml
         id: builds
-        run: echo "list=$(python3 scripts/test_plan.py builds)" >> "$GITHUB_OUTPUT"
+        run: |
+          list="$(python3 scripts/test_plan.py builds)"
+          echo "list=$list" >> "$GITHUB_OUTPUT"
 
       - name: Secrets in the whole history
         env:
@@ -135,7 +137,8 @@ jobs:
       - id: plan
         run: |
           python3 scripts/test_plan.py plan --lists lists > plan.json
-          echo "shards=$(jq -c '[.shards[] | {id, build, runs_on, threads}]' plan.json)" >> "$GITHUB_OUTPUT"
+          shards="$(jq -c '[.shards[] | {id, build, runs_on, threads}]' plan.json)"
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: plan
@@ -193,7 +196,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Two computers and two folders: the bytes must be the same.
+        # Two computers, two folders and two homes of cargo: the bytes must be the same.
         copy: [first, second]
     defaults:
       run:
@@ -202,10 +205,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/tools
-      - env:
-          COPY: ${{ matrix.copy }}
-        run: python scripts/build_release.py --out program --target-dir "target/$COPY"
+      - uses: ./.github/actions/program
+        with:
+          copy: ${{ matrix.copy }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: program-${{ matrix.copy }}
@@ -234,7 +236,7 @@ jobs:
             python scripts/package.py --program program/hexadian-telemetry-bridge.exe --out package --version "$version"
           done
       - shell: powershell
-        run: scripts/test_install.ps1 -Old package/hexadian-telemetry-bridge-0.1.0.msix -New package/hexadian-telemetry-bridge-0.1.1.msix
+        run: scripts/test_install.ps1 -Old package/hexadian-telemetry-bridge-0.1.0.msix -New package/hexadian-telemetry-bridge-0.1.1.msix -Manifest package/payload-0.1.0/AppxManifest.xml
 
   # The one check of the tests that a merge needs. It fails if anything before it did not end well.
   test:
@@ -247,12 +249,6 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Everything before ended well
-        env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: |
-          echo "$RESULTS"
-          for result in $RESULTS; do [ "$result" = success ] || exit 1; done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -264,16 +260,10 @@ jobs:
         with:
           pattern: results-*
           path: results
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: program-*
-          path: programs
-      - name: Both builds are the same program
-        run: |
-          cmp programs/program-first/hexadian-telemetry-bridge.exe programs/program-second/hexadian-telemetry-bridge.exe
-          sha256sum programs/program-first/hexadian-telemetry-bridge.exe
       - name: Every planned test ran and passed
         run: |
+          shopt -s nullglob
+          mkdir -p results
           for folder in results/results-*; do mv "$folder" "results/${folder#results/results-}"; done
           python scripts/test_plan.py gate --plan plan.json --results results > summary.md && passed=0 || passed=1
           tee -a "$GITHUB_STEP_SUMMARY" < summary.md
@@ -286,3 +276,19 @@ jobs:
           python -m pip install --quiet diff-cover==12.0.0
           diff-cover results/*/lcov.info --compare-branch="$BASE" --fail-under="$(python scripts/test_plan.py changed-lines)" --format markdown:changed.md
           cat changed.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: program-*
+          path: programs
+      - name: Both builds are the same program
+        run: |
+          cmp programs/program-first/hexadian-telemetry-bridge.exe programs/program-second/hexadian-telemetry-bridge.exe
+          sha256sum programs/program-first/hexadian-telemetry-bridge.exe
+      # The last one, so that the report of the tests is written also when one of them failed.
+      - name: Everything before ended well
+        if: always()
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS" | tee results.txt
+          if grep -v ': success$' results.txt; then exit 1; fi

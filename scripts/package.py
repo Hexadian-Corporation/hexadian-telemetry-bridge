@@ -1,8 +1,9 @@
 """Makes the package that Windows installs, from a program of `build_release.py`.
 
-    python scripts/package.py --program <file> --out <folder> [--version 1.2.3] [--store]
+    python scripts/package.py --program <file> --out <folder> [--version 1.2.3] [--store] [--tag v1.2.3]
 
-`--store` refuses what the Store would refuse. The package is not signed: the Store signs it.
+`--store` refuses the values for tests and a version 0, which the Store does not take. `--tag` refuses a
+tag that is not the version. The package is not signed: the Store signs it.
 """
 
 import argparse
@@ -18,11 +19,17 @@ from xml.sax.saxutils import escape
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 KITS = pathlib.Path("C:/Program Files (x86)/Windows Kits/10/bin")
 LICENCES = re.compile(r"(?i)^(licen[cs]e|copying|notice|copyright)")
+OTHERS = ROOT / "licenses" / "third-party"
 CRATE = "hexadian-telemetry-bridge"
 
 
 class PackageError(Exception):
     """The package cannot be made."""
+
+
+def check_tag(tag: str, version: str) -> None:
+    if tag != f"v{version}":
+        raise PackageError(f"the tag {tag} is not v{version}, the version of Cargo.toml")
 
 
 def manifest(template: str, identity: dict, version: str, store: bool) -> str:
@@ -63,16 +70,27 @@ def third_party(packages: list[dict]) -> str:
         files = {path for path in folder.iterdir() if path.is_file() and LICENCES.match(path.name)}
         if package["license_file"]:
             files.add((folder / package["license_file"]).resolve())
-        if not files and not package["license"]:
-            raise PackageError(f"{name} does not say its licence")
-        found = ["\n".join(path.read_text(encoding="utf-8", errors="replace").split("\r\n")).strip() for path in sorted(files)]
-        for text in found or [f"Licence: {package['license']}\n{package['repository'] or ''}".strip()]:
+        if not files:  # it forgot to bring it: the one of its repository is here
+            files = set((OTHERS / package["name"]).glob("*"))
+        if not files:
+            raise PackageError(f"{name} brings no licence: add the one of its repository to licenses/third-party/{package['name']}")
+        for path in sorted(files):
+            text = path.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n").strip()
             texts.setdefault(text, []).append(name)
     line = "=" * 80
     return "\n\n".join(f"{line}\n{', '.join(names)}\n{line}\n\n{text}" for text, names in texts.items()) + "\n"
 
 
-def payload(folder: pathlib.Path, program: pathlib.Path, manifest_text: str, licences: str) -> None:
+def library() -> pathlib.Path:
+    """The licences of the standard library of Rust, which is linked too. The compiler brings them."""
+    root = subprocess.run(["rustc", "--print", "sysroot"], cwd=ROOT, stdout=subprocess.PIPE, text=True, check=True).stdout.strip()
+    path = pathlib.Path(root) / "share/doc/rust/COPYRIGHT-library.html"
+    if not path.is_file():
+        raise PackageError("this compiler does not bring the licences of its library")
+    return path
+
+
+def payload(folder: pathlib.Path, program: pathlib.Path, manifest_text: str, licences: str, rust: pathlib.Path) -> None:
     """Every file of the package, and no other."""
     shutil.copytree(ROOT / "packaging" / "images", folder / "images")
     shutil.copytree(ROOT / "licenses", folder / "licenses")
@@ -80,6 +98,7 @@ def payload(folder: pathlib.Path, program: pathlib.Path, manifest_text: str, lic
         shutil.copyfile(ROOT / name, folder / f"{name}.txt")
     (folder / "THIRD-PARTY.txt").write_text(licences, encoding="utf-8", newline="\n")
     (folder / "AppxManifest.xml").write_text(manifest_text, encoding="utf-8", newline="\n")
+    shutil.copyfile(rust, folder / "RUST-LIBRARY.html")
     shutil.copyfile(program, folder / f"{CRATE}.exe")
 
 
@@ -96,27 +115,30 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--out", type=pathlib.Path, required=True)
     parser.add_argument("--version")
     parser.add_argument("--store", action="store_true")
+    parser.add_argument("--tag")
     options = parser.parse_args(arguments)
     try:
         cargo = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
         version = options.version or cargo["workspace"]["package"]["version"]
+        if options.tag is not None:
+            check_tag(options.tag, version)
         identity = tomllib.loads((ROOT / "packaging" / "identity.toml").read_text(encoding="utf-8"))
         template = (ROOT / "packaging" / "AppxManifest.xml").read_text(encoding="utf-8")
         text = manifest(template, identity, version, options.store)
         metadata = json.loads(subprocess.run(
             ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", "x86_64-pc-windows-msvc"],
-            cwd=ROOT, check=True, capture_output=True,
+            cwd=ROOT, check=True, stdout=subprocess.PIPE,
         ).stdout)
         folder = options.out / f"payload-{version}"
         folder.mkdir(parents=True)
-        payload(folder, options.program, text, third_party(linked(metadata)))
+        payload(folder, options.program, text, third_party(linked(metadata)), library())
         package = options.out / f"{CRATE}-{version}.msix"
         done = subprocess.run([tool("makeappx.exe"), "pack", "/d", folder, "/p", package, "/o"], capture_output=True, text=True, check=False)
         if done.returncode:
-            raise PackageError(f"makeappx refused the package:\n{done.stdout[-2000:]}")
+            raise PackageError(f"makeappx refused the package:\n{done.stdout[-2000:]}{done.stderr[-2000:]}")
         print(package)
         return 0
-    except PackageError as error:
+    except (PackageError, subprocess.CalledProcessError) as error:
         print(f"package: {error}", file=sys.stderr)
         return 1
 

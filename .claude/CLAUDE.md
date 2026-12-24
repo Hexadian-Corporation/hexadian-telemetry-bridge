@@ -18,6 +18,7 @@ of a real player, or how a decision was discussed. Keep pull request texts short
   `README.md`, "Update to a new SDK tag".
 - A new test enters the plan of the continuous integration by itself. Never add a step that runs tests, nor
   a list of them: `.github/test-plan.toml` is the only configuration, and `Test` is the check of a merge.
+  Only the tests of the scripts and `scripts/test_install.ps1` are outside. No examples in `///` comments.
 - The package registers the scheme and nothing else: no service, no scheduled task, no administrator.
 - Workflows: only GitHub-hosted runners, `pull_request` and never `pull_request_target`, no secret,
   `permissions: contents: read`, actions pinned by commit. Only the jobs of a release may ask for more.

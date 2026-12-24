@@ -1,4 +1,5 @@
-//! What the program says when the player opens it by hand: the Hexadian sites start it with a link.
+//! What the program says in a window: what it is, when the player opens it by hand, and why it could not
+//! start, when a Hexadian site opened it.
 
 use hexadian_telemetry_protocol::Origin;
 
@@ -47,6 +48,37 @@ pub const fn text(language: u16) -> &'static str {
     }
 }
 
+/// Why it did not start and what to do. Only a page of Hexadian that the player has just used leads here.
+#[must_use]
+pub const fn failure(language: u16, port_taken: bool) -> &'static str {
+    match (language & 0x3ff == SPANISH, port_taken) {
+        (true, true) => {
+            "No se ha podido iniciar: otro programa, u otro usuario de Windows en este ordenador, está \
+             usando su puerto.\n\n\
+             Cierra ese programa o la sesión del otro usuario y vuelve a pulsar «Conectar» en la página.\n\n\
+             Ayuda: arkaivos@hexadian.com"
+        }
+        (true, false) => {
+            "No se ha podido iniciar: Windows no le ha dejado abrir sus datos u otra cosa que necesita.\n\n\
+             Reinicia el ordenador y vuelve a pulsar «Conectar» en la página. Si se repite, desinstalarlo \
+             y volver a instalarlo borra sus datos y lo deja como nuevo.\n\n\
+             Ayuda: arkaivos@hexadian.com"
+        }
+        (false, true) => {
+            "It could not start: another program, or another Windows user of this computer, is using its \
+             port.\n\n\
+             Close that program, or sign that user out, and press \"Connect\" on the page again.\n\n\
+             Help: arkaivos@hexadian.com"
+        }
+        (false, false) => {
+            "It could not start: Windows did not let it open its data or something else that it needs.\n\n\
+             Restart the computer and press \"Connect\" on the page again. If it happens again, \
+             uninstalling it and installing it again deletes its data and starts afresh.\n\n\
+             Help: arkaivos@hexadian.com"
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -63,11 +95,43 @@ mod tests {
 
     #[test]
     fn both_say_who_is_behind_and_whom_to_ask() {
-        for text in [text(SPANISH), text(0x0409)] {
-            assert!(text.contains("arkaivos@hexadian.com"));
-            assert!(text.contains("Roberts Space"));
-            assert!(text.contains("Windows"));
+        let spanish = [
+            "Solo lee",
+            "No sube nada",
+            "«Olvidar»",
+            "Solo funciona en Windows",
+            "no oficial",
+        ];
+        let english = [
+            "only reads",
+            "uploads nothing",
+            "\"Forget\"",
+            "only on Windows",
+            "unofficial",
+        ];
+        for (text, required) in [(text(SPANISH), spanish), (text(0x0409), english)] {
+            for words in required {
+                assert!(text.contains(words), "{words}");
+            }
+            for words in ["arkaivos@hexadian.com", "Roberts Space", "Cloud Imperium"] {
+                assert!(text.contains(words), "{words}");
+            }
             assert!(!text.contains("  "), "a line of the source is badly joined");
+        }
+    }
+
+    #[test]
+    fn a_failure_says_what_to_do() {
+        for (language, port, button) in [
+            (SPANISH, "puerto", "«Conectar»"),
+            (0x0409, "port.", "\"Connect\""),
+        ] {
+            for port_taken in [true, false] {
+                let text = failure(language, port_taken);
+                assert_eq!(text.contains(port), port_taken);
+                assert!(text.contains(button) && text.contains("arkaivos@hexadian.com"));
+                assert!(!text.contains("  "), "a line of the source is badly joined");
+            }
         }
     }
 }

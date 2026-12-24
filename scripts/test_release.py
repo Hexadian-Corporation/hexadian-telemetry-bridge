@@ -4,6 +4,7 @@ import struct
 import tempfile
 import tomllib
 import unittest
+import unittest.mock
 from xml.etree import ElementTree
 
 import build_release
@@ -59,6 +60,15 @@ class Build(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_release.Program(b"\0" * 200)
 
+    def test_the_linker_that_was_used(self):
+        installed = ["14.29.30133", "14.44.35207"]
+        made = bytearray(program())
+        made[0x98 + 2 : 0x98 + 4] = 14, 44
+        self.assertEqual(build_release.used(build_release.Program(bytes(made)).linker, installed), "14.44.35207")
+        for linker, among in (((14, 50), installed), ((14, 44), []), ((14, 44), ["14.44.1", "14.44.2"])):
+            with self.assertRaises(build_release.BuildError):
+                build_release.used(linker, among)
+
     def test_the_most_exact_path_wins(self):
         path = pathlib.Path
         remaps = [flag for flag in build_release.flags(path("r"), path("r/target"), path("h"), path("u")) if "remap" in flag]
@@ -74,6 +84,12 @@ class Package(unittest.TestCase):
         self.assertEqual((identity["Name"], identity["Publisher"], identity["Version"]), ("A.B", 'CN="A & B"', "1.2.3.0"))
         protocol = root.find(".//uap3:Protocol", NAMES).attrib
         self.assertEqual(protocol, {"Name": "hexadian-telemetry", "Parameters": '"%1"'})
+
+    def test_a_tag_is_the_version(self):
+        package.check_tag("v1.2.3", "1.2.3")
+        for tag in ("v1.2.4", "1.2.3", "v1.2.3-rc1", ""):
+            with self.assertRaisesRegex(package.PackageError, "is not v1.2.3"):
+                package.check_tag(tag, "1.2.3")
 
     def test_it_only_installs_a_program_of_the_user(self):
         for word in ("allowElevation", "windows.service", "startupTask", "customInstall", "firewall"):
@@ -102,25 +118,30 @@ class Package(unittest.TestCase):
             metadata = {"packages": packages, "resolve": {"nodes": [{"id": p["id"], "deps": nodes.get(p["id"], [])} for p in packages]}}
             linked = package.linked(metadata)
             self.assertEqual([p["name"] for p in linked], ["one", "three", "two"])
-            text = package.third_party(linked)
+            with self.assertRaisesRegex(package.PackageError, "three 1.0.0 brings no licence"):
+                package.third_party(linked)
+            others = pathlib.Path(folder) / "others"
+            (others / "three").mkdir(parents=True)
+            (others / "three" / "LICENSE").write_text("of its repository", encoding="utf-8")
+            with unittest.mock.patch.object(package, "OTHERS", others):
+                text = package.third_party(linked)
             self.assertIn("one 1.0.0, two 1.0.0", text)
-            self.assertIn("Licence: MIT", text)
+            self.assertIn("three 1.0.0\n" + "=" * 80 + "\n\nof its repository", text)
             linked[1] |= {"license": None, "license_file": "../two/LICENSE-MIT"}
             self.assertIn("one 1.0.0, three 1.0.0, two 1.0.0", package.third_party(linked))
-            linked[1]["license_file"] = None
-            with self.assertRaises(package.PackageError):
-                package.third_party(linked)
 
     def test_the_package_holds_the_terms_and_nothing_of_the_game(self):
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder)
             (root / "program").write_bytes(b"x")
-            package.payload(root / "p", root / "program", "manifest", "licences")
+            (root / "rust").write_bytes(b"y")
+            package.payload(root / "p", root / "program", "manifest", "licences", root / "rust")
             files = {path.relative_to(root / "p").as_posix() for path in (root / "p").rglob("*") if path.is_file()}
         self.assertEqual(files, {
-            "AppxManifest.xml", "LICENSE.txt", "NOTICE.txt", "THIRD-PARTY.txt", "hexadian-telemetry-bridge.exe",
+            "AppxManifest.xml", "LICENSE.txt", "NOTICE.txt", "RUST-LIBRARY.html", "THIRD-PARTY.txt", "hexadian-telemetry-bridge.exe",
             "images/medium.png", "images/small.png", "images/store.png",
             "licenses/starcitizen-sdk/LICENSE", "licenses/starcitizen-sdk/NOTICE",
+            "licenses/third-party/tonic-prost/LICENSE",
         })
 
 

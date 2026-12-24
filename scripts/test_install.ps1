@@ -1,10 +1,12 @@
 # Installs, uses, updates and removes the real package. Only for a computer of the continuous integration:
-# it trusts a certificate that it makes. `-Old` and `-New` are two versions of the package.
-param([Parameter(Mandatory)][string]$Old, [Parameter(Mandatory)][string]$New)
+# it trusts a certificate that it makes. `-Old` and `-New` are two versions of the package, and `-Manifest`
+# the manifest of one of them, which says who they are.
+param([Parameter(Mandatory)][string]$Old, [Parameter(Mandatory)][string]$New, [Parameter(Mandatory)][string]$Manifest)
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'only for the continuous integration' }
 
-$name = 'Hexadian.TelemetryBridge.Test'
+$identity = ([xml](Get-Content $Manifest -Raw -Encoding UTF8)).Package.Identity
+$name = $identity.Name
 $scheme = 'hexadian-telemetry'
 $port = 42942
 
@@ -26,7 +28,7 @@ function Stop-Bridge {
 
 $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\signtool.exe' |
     Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
-$certificate = New-SelfSignedCertificate -Type Custom -Subject 'CN=Hexadian Telemetry Bridge Test' -KeyUsage DigitalSignature `
+$certificate = New-SelfSignedCertificate -Type Custom -Subject $identity.Publisher -KeyUsage DigitalSignature `
     -CertStoreLocation Cert:\CurrentUser\My -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'
 $file = Join-Path $env:RUNNER_TEMP 'test.cer'
 Export-Certificate -Cert $certificate -FilePath $file | Out-Null
@@ -58,6 +60,14 @@ foreach ($link in 'pair?v=1&origin=https%3A%2F%2Fexample.com&s=AA', 'start?v=1" 
     Start-Sleep -Seconds 3
     Assert (-not (Test-Listening) -and -not (Get-Bridge)) 'a bad link does not start it'
 }
+
+# It cannot start: the player is told, instead of nothing.
+$other = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $port)
+$other.Start()
+Start-Process "${scheme}://start?v=1"
+Assert (Wait-Until { (Get-Bridge).MainWindowTitle -eq 'Hexadian Telemetry Bridge' }) 'it says that it could not start'
+Stop-Bridge
+$other.Stop()
 
 # Opened by hand it says what it is, and it is not a bridge yet.
 Start-Process "shell:AppsFolder\$($installed.PackageFamilyName)!Bridge"

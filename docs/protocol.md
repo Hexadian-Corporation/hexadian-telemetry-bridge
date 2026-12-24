@@ -59,7 +59,12 @@ in code, and a test compares the examples of this document with them.
 - **Content-Security-Policy.** `connect-src` of the site must list `ws://127.0.0.1:42942`.
 - **Link.** It opens the pairing link directly in the click on "Connect". The browser asks for
   confirmation and tells the page nothing, so the page retries the connection for the 120 s the link
-  lives, without opening it again, and then offers to install or to retry.
+  lives, without opening it again. A page cannot know whether the bridge is installed: after ten seconds
+  without an answer it says that the bridge does not answer, not that it is missing, and offers the
+  installation while it keeps trying. After the 120 s it offers to retry. The bridge may be installed and
+  not answer: the player is still reading the question of the browser or refused it, the computer is slow
+  to start the program, the browser blocks the connection to this computer, or the program could not
+  start, which it says in a window of its own.
 - **Wrong proof.** It sends nothing more on that socket and says that another program or another
   Windows user of this computer is using the bridge's port.
 
@@ -85,12 +90,6 @@ hexadian-telemetry://pair?v=1&origin=https%3A%2F%2Fhauling.hexadian.com&s=<S in 
 The operating system starts the bridge with that text as its only argument. With
 `hexadian-telemetry://start?v=1` it starts without pairing. With no argument, which is what happens when the
 player opens it by hand, it does not start: it says what it is and offers to open the site.
-
-A page cannot know whether the bridge is installed. It opens the link and tries port 42942: if nothing
-answers in ten seconds, it offers the installation again. The false cases are a player who is still
-reading the question of the browser or who refused it, a computer that is slow to start the program, and a
-browser that blocks the connection to this computer. So the page says that the bridge does not answer, not
-that it is missing, and keeps trying.
 
 If a bridge is already running for this user, the new process hands it the text over a named pipe and
 exits. The pipe name contains the user's SID; it is created with `FILE_FLAG_FIRST_PIPE_INSTANCE`,

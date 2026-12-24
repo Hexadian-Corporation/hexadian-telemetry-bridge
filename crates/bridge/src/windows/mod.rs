@@ -14,7 +14,7 @@ pub use folder::local_data;
 pub use pipe::{Instance, PipeServer, claim};
 pub use tcp::{bind_exclusive, tcp_ends};
 pub use vault::CredentialManager;
-pub use window::show_welcome;
+pub use window::{show_failure, show_welcome};
 
 use crate::{Host, Listener};
 

@@ -127,7 +127,7 @@ def coverage(reports: list[str]) -> float:
                 line, hits = row[3:].split(",")[:2]
                 lines[source, line] = max(lines.get((source, line), 0), int(hits))
     if not lines:
-        raise PlanError("no coverage was measured")
+        return 0.0
     return 100 * sum(hits > 0 for hits in lines.values()) / len(lines)
 
 
