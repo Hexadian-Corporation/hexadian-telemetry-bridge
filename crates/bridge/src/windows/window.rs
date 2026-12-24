@@ -75,7 +75,7 @@ mod tests {
 
     use windows_sys::Win32::{
         Foundation::HWND,
-        UI::WindowsAndMessaging::{FindWindowW, IDNO, IDOK, PostMessageW, WM_COMMAND},
+        UI::WindowsAndMessaging::{FindWindowW, IDCANCEL, IDNO, PostMessageW, WM_COMMAND},
     };
 
     use super::*;
@@ -122,6 +122,7 @@ mod tests {
     #[test]
     #[ignore = "opens a window"]
     fn a_failure_waits_until_it_is_read() {
-        press(IDOK, || show_failure(true));
+        // Windows gives this number to the only button of a window.
+        press(IDCANCEL, || show_failure(true));
     }
 }
