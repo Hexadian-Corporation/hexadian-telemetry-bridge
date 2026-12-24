@@ -333,11 +333,16 @@ impl Page {
             .await
     }
 
-    /// The code the bridge closes with.
+    /// The code the bridge closes with. As a browser does, the page then waits for the bridge to end the
+    /// connection, which has to be at once.
     pub async fn closed(&mut self) -> u16 {
         loop {
             match timeout(SOON, self.socket.next()).await.expect("a close") {
-                Some(Ok(Message::Close(Some(frame)))) => return frame.code.into(),
+                Some(Ok(Message::Close(Some(frame)))) => {
+                    let end = timeout(Duration::from_secs(1), self.socket.next()).await;
+                    assert!(matches!(end, Ok(None)), "the connection goes on: {end:?}");
+                    return frame.code.into();
+                }
                 Some(Ok(_)) => {}
                 other => panic!("closed without a code: {other:?}"),
             }

@@ -348,9 +348,12 @@ async fn bad_messages_are_answered_and_abuse_is_closed() {
     let answer = page.wait_for(|m| m["type"] == "error").await;
     assert_eq!(answer["code"], "invalid_request");
 
-    page.send_text(&"x".repeat(limits::PAGE_MESSAGE_BYTES + 1))
-        .await;
-    assert_eq!(page.closed().await, 1009);
+    // The page knows why, also if most of the message was still on its way.
+    for bytes in [limits::PAGE_MESSAGE_BYTES + 1, 4 * 1024 * 1024] {
+        let mut page = bridge.page(HAULING).await;
+        page.send_text(&"x".repeat(bytes)).await;
+        assert_eq!(page.closed().await, 1009);
+    }
 
     let mut page = bridge.page(HAULING).await;
     page.send_text("no json").await;

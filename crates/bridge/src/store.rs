@@ -254,9 +254,9 @@ impl Store {
         write.commit()?;
 
         if let Some(existing) = &existing {
-            inner.count(existing, false);
+            inner.count(&Entry::of(existing), false);
         }
-        inner.count(&stored, true);
+        inner.count(&Entry::of(&stored), true);
         inner.cursor = stored.cursor;
         Ok(Put {
             outcome: PutOutcome::Written,
@@ -313,13 +313,13 @@ impl Store {
     pub fn delete(&self, kind: &str, id: &str) -> Result<(), StoreError> {
         let mut inner = self.usable()?;
         let record = inner.get(kind, id)?.ok_or(StoreError::NotFound)?;
-        inner.remove(&[record])
+        inner.remove(&[Entry::of(&record)])
     }
 
     /// Deletes every record of a kind.
     pub fn delete_kind(&self, kind: &str) -> Result<(), StoreError> {
         let mut inner = self.usable()?;
-        let found: Vec<StoredRecord> = {
+        let found: Vec<Entry> = {
             let read = inner.db.begin_read()?;
             let mut found = Vec::new();
             for entry in read.open_table(RECORDS)?.range((kind, "")..)? {
@@ -327,7 +327,7 @@ impl Store {
                 if key.value().0 != kind {
                     break;
                 }
-                found.push(serde_json::from_slice(json.value())?);
+                found.push(Entry::of(&serde_json::from_slice(json.value())?));
             }
             found
         };
@@ -408,8 +408,8 @@ impl Inner {
             if size <= old.record.data_bytes() {
                 return Ok(());
             }
-            usage.records -= 1;
-            usage.bytes -= old.record.data_bytes();
+            usage.records = usage.records.saturating_sub(1);
+            usage.bytes = usage.bytes.saturating_sub(old.record.data_bytes());
         }
         let fits = usage.records < limits::RECORDS_PER_ORIGIN
             && usage.bytes + size <= limits::STORE_BYTES_PER_ORIGIN;
@@ -429,39 +429,60 @@ impl Inner {
         Ok(write.commit()?)
     }
 
-    fn count(&mut self, record: &StoredRecord, added: bool) {
-        let usage = self.usage.entry(record.written_by).or_default();
-        let size = record.record.data_bytes();
-        let consent = usize::from(record.record.kind == CONSENT_KIND);
+    fn count(&mut self, entry: &Entry, added: bool) {
+        let usage = self.usage.entry(entry.written_by).or_default();
+        let consent = usize::from(entry.kind == CONSENT_KIND);
         if added {
             usage.records += 1;
-            usage.bytes += size;
+            usage.bytes += entry.bytes;
             usage.consents += consent;
         } else {
-            usage.records -= 1;
-            usage.bytes -= size;
-            usage.consents -= consent;
+            usage.records = usage.records.saturating_sub(1);
+            usage.bytes = usage.bytes.saturating_sub(entry.bytes);
+            usage.consents = usage.consents.saturating_sub(consent);
         }
     }
 
     /// Removes records and starts a new epoch, so that every reader notices.
-    fn remove(&mut self, found: &[StoredRecord]) -> Result<(), StoreError> {
+    fn remove(&mut self, found: &[Entry]) -> Result<(), StoreError> {
         let write = self.db.begin_write()?;
         let epoch = {
             let mut records = write.open_table(RECORDS)?;
             let mut order = write.open_table(ORDER)?;
-            for record in found {
-                records.remove((record.record.kind.as_str(), record.record.id.as_str()))?;
-                order.remove(record.cursor)?;
+            for entry in found {
+                records.remove((entry.kind.as_str(), entry.id.as_str()))?;
+                order.remove(entry.cursor)?;
             }
             new_epoch(&write)?
         };
         write.commit()?;
-        for record in found {
-            self.count(record, false);
+        for entry in found {
+            self.count(entry, false);
         }
         self.epoch = epoch;
         Ok(())
+    }
+}
+
+/// What the store needs to count or remove a record, without its content: the content of many records at
+/// once may take a hundred times more memory than the file.
+struct Entry {
+    kind: String,
+    id: String,
+    cursor: u64,
+    written_by: Origin,
+    bytes: usize,
+}
+
+impl Entry {
+    fn of(stored: &StoredRecord) -> Self {
+        Self {
+            kind: stored.record.kind.clone(),
+            id: stored.record.id.clone(),
+            cursor: stored.cursor,
+            written_by: stored.written_by,
+            bytes: stored.record.data_bytes(),
+        }
     }
 }
 
@@ -512,16 +533,16 @@ fn load(path: &Path) -> Result<Inner, StoreError> {
         usage: HashMap::new(),
         lost: false,
     };
-    let mut all: Vec<StoredRecord> = Vec::new();
-    for entry in inner.db.begin_read()?.open_table(RECORDS)?.iter()? {
-        all.push(serde_json::from_slice(entry?.1.value())?);
-    }
-    for record in &all {
-        inner.count(record, true);
-        if record.cursor > cursor {
+    let read = inner.db.begin_read()?;
+    for entry in read.open_table(RECORDS)?.iter()? {
+        // One at a time: see `Entry`.
+        let entry = Entry::of(&serde_json::from_slice(entry?.1.value())?);
+        inner.count(&entry, true);
+        if entry.cursor > cursor {
             return Err(StoreError::Damaged("a record is after the cursor".into()));
         }
     }
+    drop(read);
     Ok(inner)
 }
 
@@ -551,6 +572,42 @@ mod tests {
 
     fn all(store: &Store) -> Page {
         store.read(&[], None, 0, 500).expect("reads")
+    }
+
+    /// What the origin uses, as counted now and as counted by whoever opens the file.
+    fn usage(store: Store, dir: &TempDir) -> [(usize, usize); 2] {
+        let used = |store: &Store| {
+            let usage = store.lock().usage.get(&HAULING).copied();
+            usage.map_or((0, 0), |usage| (usage.records, usage.bytes))
+        };
+        let now = used(&store);
+        drop(store);
+        [now, used(&open(dir))]
+    }
+
+    #[test]
+    fn the_space_used_is_the_same_after_any_number() {
+        let dir = TempDir::new().expect("dir");
+        let store = open(&dir);
+        // Read back without care, many of these come as their neighbour, three times longer.
+        let numbers = |from: i32| -> Value {
+            let text: Vec<String> = (from..from + 280)
+                .flat_map(|e| [format!("1e-{e}"), format!("7.3e{e}")])
+                .collect();
+            serde_json::from_str(&format!("{{\"a\":[{}]}}", text.join(","))).expect("JSON")
+        };
+        let mut bytes = 0;
+        for from in [1, 20, 2, 21] {
+            let record = record("a", "1", numbers(from));
+            bytes = record.data_bytes();
+            store
+                .put(HAULING, PutMode::Replace, record)
+                .expect("written");
+        }
+        assert_eq!(usage(store, &dir), [(1, bytes); 2]);
+        let store = open(&dir);
+        store.delete_kind("a").expect("deleted");
+        assert_eq!(usage(store, &dir), [(0, 0); 2]);
     }
 
     #[test]
