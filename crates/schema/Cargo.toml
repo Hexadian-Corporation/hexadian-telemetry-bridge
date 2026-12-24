@@ -9,6 +9,9 @@ license-file.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[lib]
+doctest = false # the plan of the tests does not see examples
+
 [dependencies]
 prost.workspace = true
 prost-reflect.workspace = true

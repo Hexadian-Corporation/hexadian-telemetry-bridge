@@ -267,7 +267,7 @@ Status: planned
 - THEN the program is installed and nothing asks them to sign in
 
 #### Requirement: REQ-DIST-REPRODUCIBLE The same bytes
-Two builds of the same commit with the same tools MUST give the same program, whatever the folders of the code and of cargo. The build MUST write the versions of its tools beside the program, the linker included, and fail if it cannot know them. It MUST hold no path of the computer that built it, need no library beside it and load libraries only from the folder of the system.
+Two builds of the same commit with the same tools MUST give the same program, whatever the folders of the code and of cargo. The build MUST write the versions of its tools beside the program, the linker and the Windows SDK included, and fail if it cannot know them. It MUST hold no path of the computer that built it, need no library beside it and load libraries only from the folder of the system.
 
 Status: implemented
 

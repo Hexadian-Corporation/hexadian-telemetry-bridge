@@ -5,6 +5,7 @@ import json
 import pathlib
 import re
 import tempfile
+import tomllib
 import unittest
 
 import test_plan
@@ -151,8 +152,20 @@ def loose(text: str) -> list[str]:
 
 
 def permissions(text: str) -> list[str]:
-    """Each block of permissions, with its lines joined."""
-    return [" ".join(block.split()) for block in re.findall(r"(?m)^ *permissions:.*\n(?: +[a-z-]+: (?:read|write|none)\n)*", text)]
+    """Each block of permissions, with its lines joined: everything that is deeper than its first line."""
+    found: list[str] = []
+    depth = None
+    for line in re.sub(r"(?m)(^|\s)#.*$", "", text).splitlines():
+        indent = len(line) - len(line.lstrip())
+        if re.match(r"\s*[\"']?permissions\b", line):
+            depth = indent
+            found.append(line.strip())
+        elif depth is not None and line.strip():
+            if indent > depth:
+                found[-1] += f" {line.strip()}"
+            else:
+                depth = None
+    return found
 
 
 class Workflows(unittest.TestCase):
@@ -183,11 +196,9 @@ class Workflows(unittest.TestCase):
 
     def test_the_plan_has_every_kind_of_test(self):
         # The plan comes from cargo nextest, which does not see the examples of the documentation.
-        examples = [
-            path.name for path in (ROOT / "crates").rglob("*.rs")
-            if re.search(r"(?m)^\s*//[/!].*(?:```|~~~)", path.read_text(encoding="utf-8"))
-        ]
-        self.assertEqual(examples, [])
+        for crate in (ROOT / "crates").glob("*/Cargo.toml"):
+            library = tomllib.loads(crate.read_text(encoding="utf-8")).get("lib", {})
+            self.assertIs(library.get("doctest"), False, crate.parent.name)
 
     def test_nothing_private_and_nothing_loose(self):
         for name, text in self.files.items():
@@ -206,18 +217,29 @@ class Workflows(unittest.TestCase):
             "ci.yml": [reads],
             "release.yml": [reads, f"{reads} id-token: write attestations: write", "permissions: contents: write"],
         })
+        for hidden in ("  # why\n  contents: write", "  contents: read # why\n  contents: write", "  'contents': write", "\n  contents: write"):
+            self.assertIn("write", permissions(f"permissions:\n{hidden}\njobs:\n")[0], hidden)
         self.assertEqual(permissions("    permissions: write-all\n"), ["permissions: write-all"])
 
     def test_the_gate_needs_every_job(self):
         text = self.workflows["ci.yml"]
-        jobs = re.findall(r"(?m)^  ([\w-]+):$", text[text.index("\njobs:\n"):])
+        jobs = re.findall(r"(?m)^  ([\w-]+):(?:\s+#.*)?$", text[text.index("\njobs:\n"):])
         needs = re.search(r"(?m)^    needs: \[(.+)\]$", text[text.index("\n  test:\n"):])[1].split(", ")
         self.assertEqual(sorted([*needs, "test"]), sorted(jobs))
+        self.assertTrue(text.endswith('''
+      - name: Everything before ended well
+        if: always()
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\\(.key): \\(.value.result)"' <<< "$RESULTS" | tee results.txt
+          if grep -v ': success$' results.txt; then exit 1; fi
+'''))
 
     def test_a_release_refuses_what_is_not_ready(self):
         text = self.workflows["release.yml"]
         self.assertIn('package.py --store --tag "$GITHUB_REF_NAME" ', text)
-        self.assertIn('git merge-base --is-ancestor "$GITHUB_SHA" origin/main', text)
+        self.assertRegex(text, r'if ! git merge-base --is-ancestor "\$GITHUB_SHA" origin/main; then\n.+\n +exit 1\n')
 
 
 if __name__ == "__main__":

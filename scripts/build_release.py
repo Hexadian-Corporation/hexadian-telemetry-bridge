@@ -1,6 +1,6 @@
 """Builds the program that is released, the same bytes on any computer with the same tools, and checks it.
 
-    python scripts/build_release.py --out <folder> [--target-dir <folder>]
+    python scripts/build_release.py --out <folder>
 """
 
 import argparse
@@ -17,6 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 TRIPLE = "x86_64-pc-windows-msvc"
 PROGRAM = "hexadian-telemetry-bridge.exe"
 TOOLS = "BUILT-WITH.txt"
+KITS = pathlib.Path("C:/Program Files (x86)/Windows Kits/10/Lib")
 SYSTEM_FOLDER_ONLY = 0x800  # LOAD_LIBRARY_SEARCH_SYSTEM32
 LOAD_CONFIG = 10
 IMPORTS = 1
@@ -120,6 +121,14 @@ def used(linker: tuple[int, int], installed: list[str]) -> str:
     return found[0]
 
 
+def windows_sdk(kits: pathlib.Path) -> str:
+    """The version of the Windows SDK, whose C library is linked into the program: the newest is used."""
+    found = [path.parts[-4] for path in kits.glob("10.*/ucrt/x64/libucrt.lib")]
+    if not found:
+        raise BuildError("the Windows SDK is not installed")
+    return max(found, key=lambda version: [int(part) for part in version.split(".")])
+
+
 def said(*command: str) -> str:
     """What a tool says its version is."""
     return subprocess.run(command, cwd=ROOT, stdout=subprocess.PIPE, text=True, check=True).stdout.strip()
@@ -128,9 +137,11 @@ def said(*command: str) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=pathlib.Path, required=True)
-    parser.add_argument("--target-dir", type=pathlib.Path, default=ROOT / "target")
     options = parser.parse_args()
-    target = options.target_dir.resolve()
+    target = ROOT / "target"
+    if "VCINSTALLDIR" in os.environ:
+        print("build: a prompt of Visual Studio chooses other tools: use a normal one", file=sys.stderr)
+        return 1
     user = pathlib.Path.home()
     home = pathlib.Path(os.environ.get("CARGO_HOME", user / ".cargo")).resolve()
     rustup = pathlib.Path(os.environ.get("RUSTUP_HOME", user / ".rustup")).resolve()
@@ -149,11 +160,12 @@ def main() -> int:
     options.out.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(built, options.out / PROGRAM)
     try:
+        sdk = windows_sdk(KITS)
         linker = used(Program(data).linker, linkers())
     except BuildError as error:
         print(f"build: {error}", file=sys.stderr)
         return 1
-    tools = [said("rustc", "--version"), said(os.environ.get("PROTOC", "protoc"), "--version"), f"linker of Visual Studio {linker}"]
+    tools = [said("rustc", "--version"), said(os.environ.get("PROTOC", "protoc"), "--version"), f"linker of Visual Studio {linker}", f"Windows SDK {sdk}"]
     (options.out / TOOLS).write_text("\n".join(tools) + "\n", encoding="utf-8", newline="\n")
     print("\n".join(tools))
     print(f"{hashlib.sha256(data).hexdigest()}  {PROGRAM}")

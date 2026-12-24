@@ -1,5 +1,5 @@
 //! What the program says in a window: what it is, when the player opens it by hand, and why it could not
-//! start, when a Hexadian site opened it.
+//! start, when a link opened it.
 
 use hexadian_telemetry_protocol::Origin;
 
@@ -48,7 +48,7 @@ pub const fn text(language: u16) -> &'static str {
     }
 }
 
-/// Why it did not start and what to do. Only a page of Hexadian that the player has just used leads here.
+/// Why it did not start and what to do. Any page can open a valid link, so it only informs.
 #[must_use]
 pub const fn failure(language: u16, port_taken: bool) -> &'static str {
     match (language & 0x3ff == SPANISH, port_taken) {
@@ -60,8 +60,8 @@ pub const fn failure(language: u16, port_taken: bool) -> &'static str {
         }
         (true, false) => {
             "No se ha podido iniciar: Windows no le ha dejado abrir sus datos u otra cosa que necesita.\n\n\
-             Reinicia el ordenador y vuelve a pulsar «Conectar» en la página. Si se repite, desinstalarlo \
-             y volver a instalarlo borra sus datos y lo deja como nuevo.\n\n\
+             Comprueba que queda espacio en el disco, reinicia el ordenador y vuelve a pulsar «Conectar» en \
+             la página. Si se repite, escríbenos.\n\n\
              Ayuda: arkaivos@hexadian.com"
         }
         (false, true) => {
@@ -72,8 +72,8 @@ pub const fn failure(language: u16, port_taken: bool) -> &'static str {
         }
         (false, false) => {
             "It could not start: Windows did not let it open its data or something else that it needs.\n\n\
-             Restart the computer and press \"Connect\" on the page again. If it happens again, \
-             uninstalling it and installing it again deletes its data and starts afresh.\n\n\
+             Check that there is space left on the disk, restart the computer and press \"Connect\" on the \
+             page again. If it happens again, write to us.\n\n\
              Help: arkaivos@hexadian.com"
         }
     }

@@ -7,12 +7,17 @@
 mod common;
 
 use std::{
+    fs::OpenOptions,
+    os::windows::fs::OpenOptionsExt,
     process::{Child, Command, Stdio},
     time::Duration,
 };
 
 use common::{BLUEPRINTS, HAULING, Page};
-use hexadian_telemetry_bridge::windows::{bind_exclusive, tcp_ends};
+use hexadian_telemetry_bridge::{
+    welcome,
+    windows::{bind_exclusive, local_data, tcp_ends},
+};
 use hexadian_telemetry_protocol::{Bytes, Link, Origin, PORT, handshake::Pairing};
 use serde_json::json;
 
@@ -91,6 +96,75 @@ async fn one_program_serves_both_sites_on_loopback_only() {
         let secret = link.rsplit('=').next().unwrap();
         assert!(!said.contains(secret), "{said}");
     }
+}
+
+/// Reads the window of the program and presses a button. Its text, in either language, must be one of
+/// `texts`, and the program must end as `success` says.
+fn read_and_press(program: &mut Command, button: i32, texts: [&str; 2], success: bool) {
+    let mut running = Running(program.spawn().unwrap());
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/common/window.ps1");
+    let output = Command::new("powershell")
+        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script])
+        .args(["-Process", &running.0.id().to_string()])
+        .args(["-Button", &button.to_string()])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let said = words(&String::from_utf8(output.stdout).unwrap());
+    assert!(texts.iter().any(|text| said == words(text)), "{said}");
+    assert_eq!(running.0.wait().unwrap().success(), success);
+}
+
+const LANGUAGES: [u16; 2] = [0x0c0a, 0x0409];
+const ONLY_BUTTON: i32 = 2;
+const NO: i32 = 7;
+
+#[test]
+#[ignore = "opens a window"]
+fn opened_by_hand_it_says_what_it_is() {
+    read_and_press(&mut program(), NO, LANGUAGES.map(welcome::text), true);
+}
+
+#[test]
+#[ignore = "uses the real port and opens a window"]
+fn it_says_that_its_port_is_taken() {
+    let _listener = std::net::TcpListener::bind(("127.0.0.1", PORT)).unwrap();
+    let texts = LANGUAGES.map(|language| welcome::failure(language, true));
+    let mut program = program();
+    read_and_press(
+        program.arg(Link::Start.to_text()),
+        ONLY_BUTTON,
+        texts,
+        false,
+    );
+}
+
+#[test]
+#[ignore = "uses the real folder and opens a window"]
+fn it_says_that_it_cannot_open_its_data() {
+    let name = if cfg!(feature = "dev-origins") {
+        "hexadian-telemetry-bridge-dev"
+    } else {
+        "hexadian-telemetry-bridge"
+    };
+    let folder = local_data().unwrap().join(name);
+    std::fs::create_dir_all(&folder).unwrap();
+    let _held = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .share_mode(0)
+        .open(folder.join("store.redb"))
+        .unwrap();
+    let texts = LANGUAGES.map(|language| welcome::failure(language, false));
+    let mut program = program();
+    read_and_press(
+        program.arg(Link::Start.to_text()),
+        ONLY_BUTTON,
+        texts,
+        false,
+    );
 }
 
 #[test]

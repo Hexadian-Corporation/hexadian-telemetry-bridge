@@ -1,3 +1,5 @@
+import contextlib
+import io
 import pathlib
 import re
 import struct
@@ -69,6 +71,16 @@ class Build(unittest.TestCase):
             with self.assertRaises(build_release.BuildError):
                 build_release.used(linker, among)
 
+    def test_the_newest_windows_sdk(self):
+        with tempfile.TemporaryDirectory() as folder:
+            kits = pathlib.Path(folder)
+            with self.assertRaises(build_release.BuildError):
+                build_release.windows_sdk(kits)
+            for version in ("10.0.9600.0", "10.0.26100.0"):
+                (kits / version / "ucrt" / "x64").mkdir(parents=True)
+                (kits / version / "ucrt" / "x64" / "libucrt.lib").touch()
+            self.assertEqual(build_release.windows_sdk(kits), "10.0.26100.0")
+
     def test_the_most_exact_path_wins(self):
         path = pathlib.Path
         remaps = [flag for flag in build_release.flags(path("r"), path("r/target"), path("h"), path("u")) if "remap" in flag]
@@ -90,6 +102,10 @@ class Package(unittest.TestCase):
         for tag in ("v1.2.4", "1.2.3", "v1.2.3-rc1", ""):
             with self.assertRaisesRegex(package.PackageError, "is not v1.2.3"):
                 package.check_tag(tag, "1.2.3")
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            self.assertEqual(package.main(["--program", "x", "--out", "y", "--tag", "v0.0.0"]), 1)
+        self.assertIn("the tag v0.0.0 is not", said.getvalue())
 
     def test_it_only_installs_a_program_of_the_user(self):
         for word in ("allowElevation", "windows.service", "startupTask", "customInstall", "firewall"):

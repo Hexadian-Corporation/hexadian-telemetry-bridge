@@ -84,7 +84,7 @@ The same code gives the same program, byte by byte. With the tools of "Build and
    Get-FileHash "$((Get-AppxPackage *TelemetryBridge*).InstallLocation)\hexadian-telemetry-bridge.exe"
    ```
 
-The tools also have to be the same, the linker of Visual Studio included: `BUILT-WITH.txt` of the release
+The tools also have to be the same, the linker of Visual Studio and the Windows SDK included: `BUILT-WITH.txt` of the release
 says their versions, and step 2 writes the ones that you have used in a file with that name. Without
 building anything, `gh attestation verify` says which commit and workflow made the file.
 
@@ -126,8 +126,8 @@ itself: no workflow and no list has to change.
 - No test is added as a step of a workflow. `scripts/test_test_plan.py` fails if one is. Two are outside
   the plan: the tests of the scripts, and `scripts/test_install.ps1`, which installs the real package and
   trusts a certificate, so it has a computer of its own.
-- The examples of the documentation of Rust are not tests here: the plan does not see them, and the same
-  file fails if there is one.
+- The examples of the documentation of Rust are not tests here: the plan does not see them, so each crate
+  turns them off.
 - A merge needs two checks: `Policy` and `Test`. `Test` fails if any other job failed or did not run, if a
   planned test did not run or pass, or if the coverage is low. No shard is a required check.
 

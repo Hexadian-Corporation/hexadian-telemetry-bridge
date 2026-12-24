@@ -12,7 +12,7 @@ mod session;
 mod store;
 mod vault;
 #[cfg(windows)]
-mod welcome;
+pub mod welcome;
 #[cfg(windows)]
 pub mod windows;
 
