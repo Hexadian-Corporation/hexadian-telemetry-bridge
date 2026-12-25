@@ -120,6 +120,12 @@ class Package(unittest.TestCase):
                 package.manifest(TEMPLATE, identity, version, store=True)
         package.manifest(TEMPLATE, tests, "0.1.0", store=False)
 
+    def test_the_version_of_the_workspace_can_go_to_the_store(self):
+        identity = tomllib.loads((ROOT / "packaging" / "identity.toml").read_text(encoding="utf-8"))
+        version = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
+        root = ElementTree.fromstring(package.manifest(TEMPLATE, identity, version, store=True))
+        self.assertEqual(root.find("Identity", NAMES).attrib["Name"], "Naldwax.HexadianTelemetryBridge")
+
     def test_the_licences_of_what_is_linked(self):
         with tempfile.TemporaryDirectory() as folder:
             def crate(name, source="registry", licence="MIT", text=None):

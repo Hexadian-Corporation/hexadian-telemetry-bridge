@@ -1,6 +1,6 @@
-# Who the package says it is. The Store gives these values when the name of the application is reserved,
-# and signs the package. Until then they are only for tests, and nothing can be released with them.
-store = false
-name = "Hexadian.TelemetryBridge.Test"
-publisher = "CN=Hexadian Telemetry Bridge Test"
-publisher_name = "Hexadian"
+# Who the package says it is: the values that the Store gave when the name of the application was reserved.
+# They are public in every package of the Store, which refuses any other. `store = false` marks values for tests.
+store = true
+name = "Naldwax.HexadianTelemetryBridge"
+publisher = "CN=0E8F1863-4301-421D-A9A3-A8256B40D069"
+publisher_name = "Naldwax"
