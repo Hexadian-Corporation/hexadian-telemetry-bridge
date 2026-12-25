@@ -141,6 +141,8 @@ The tests are compiled once, with `cargo nextest archive`, and each shard runs i
 2. A tag `v` and that version, in `main`, which only the owner of the repository can make, runs `.github/workflows/release.yml`. It builds the program
    twice, compares both, makes the package and publishes everything in a release of this repository.
 3. The package is given to the Microsoft Store from outside this repository.
+4. The web applications can refuse a version that is too old and ask for an update. Their minimum goes up only when an older
+   version is wrong or unsafe, and only once the new one can be installed from the Microsoft Store.
 
 ### Update to a new SDK tag
 
