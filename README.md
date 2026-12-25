@@ -46,11 +46,12 @@ This repository is public so that anyone can read the code that runs on their co
 
 What a Hexadian site does with the fields it receives is explained on that site.
 
-Privacy and support: arkaivos@hexadian.com. Security problems: `SECURITY.md`.
+Privacy: `PRIVACY.md`. Support: arkaivos@hexadian.com. Security problems: `SECURITY.md`.
 
 ## Status
 
-In development. There is no released version yet. It will be in the Microsoft Store, which signs it.
+In development. There is no released version yet. It will be in the Microsoft Store, which signs it, as
+"Hexadian Telemetry Bridge", published by Naldwax.
 
 ## Install, update and remove
 
