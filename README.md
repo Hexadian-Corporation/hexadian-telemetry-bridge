@@ -46,7 +46,7 @@ This repository is public so that anyone can read the code that runs on their co
 
 What a Hexadian site does with the fields it receives is explained on that site.
 
-Privacy and support: arkaivos@hexadian.com. Security problems: `SECURITY.md`.
+Privacy: `PRIVACY.md`. Support: arkaivos@hexadian.com. Security problems: `SECURITY.md`.
 
 ## Status
 
