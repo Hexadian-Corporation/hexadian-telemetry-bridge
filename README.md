@@ -50,8 +50,8 @@ Privacy: `PRIVACY.md`. Support: arkaivos@hexadian.com. Security problems: `SECUR
 
 ## Status
 
-In development. There is no released version yet. It will be in the Microsoft Store, which signs it, as
-"Hexadian Telemetry Bridge", published by Naldwax.
+Version 1.0.0 is in the [Microsoft Store](https://apps.microsoft.com/detail/9NBS7XT77TK6), which signs it,
+as "Hexadian Telemetry Bridge", published by Naldwax.
 
 ## Install, update and remove
 
