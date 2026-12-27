@@ -257,7 +257,7 @@ Status: implemented
 - THEN the update keeps the store and nothing is left at the end
 
 #### Requirement: REQ-DIST-SIMPLE A simple download
-The player MUST be able to install it from the button of a Hexadian page, without a step in between and without signing in anywhere (decision of the owner, 2026-12-23). That is why it is distributed by the Microsoft Store, which signs it: a program signed by nobody makes Windows warn against it. That the Store installs it without an account MUST be checked before the first release.
+The player MUST be able to install it from the button of a Hexadian page, without a step in between and without signing in anywhere (decision of the owner, 2026-12-23). That is why it is distributed by the Microsoft Store, which signs it: a program signed by nobody makes Windows warn against it. That the Store installs it without an account is still to be checked with version 1.0.0; until then nothing may promise it.
 
 Status: planned
 
@@ -279,7 +279,7 @@ Status: implemented
 #### Requirement: REQ-DIST-RELEASE Release
 A tag `v1.2.3` in `main`, equal to the version of the workspace, MUST publish the unsigned package, the program, the versions of the tools, their SHA-256 sums and a proof of where they were built. Only the owner of the repository may make, move or delete such a tag. It MUST be refused while `packaging/identity.toml` has the values for tests. The Microsoft Store signs and serves the package; no credential of the Store may be in this repository.
 
-Status: planned
+Status: implemented
 
 ##### Scenario: A tag that is not the version
 - GIVEN a tag that differs from the version of the workspace

@@ -59,7 +59,7 @@ Windows installs it for your user, without administrator rights. It adds the pro
 `hexadian-telemetry://`, which lets the site start it. No service, no scheduled task, nothing in the
 folder of the game.
 
-How many clicks it takes (the ones of the Store, to be confirmed with its first version):
+How many clicks it takes (those of the Store are not confirmed yet):
 
 | Step | Clicks | Why |
 |---|---|---|
