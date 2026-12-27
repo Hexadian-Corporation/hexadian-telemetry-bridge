@@ -50,8 +50,8 @@ Privacy: `PRIVACY.md`. Support: arkaivos@hexadian.com. Security problems: `SECUR
 
 ## Status
 
-In development. There is no released version yet. It will be in the Microsoft Store, which signs it, as
-"Hexadian Telemetry Bridge", published by Naldwax.
+Version 1.0.0 is in the [Microsoft Store](https://apps.microsoft.com/detail/9NBS7XT77TK6), which signs it,
+as "Hexadian Telemetry Bridge", published by Naldwax.
 
 ## Install, update and remove
 
@@ -59,7 +59,7 @@ Windows installs it for your user, without administrator rights. It adds the pro
 `hexadian-telemetry://`, which lets the site start it. No service, no scheduled task, nothing in the
 folder of the game.
 
-How many clicks it takes (the ones of the Store, to be confirmed with its first version):
+How many clicks it takes (those of the Store are not confirmed yet):
 
 | Step | Clicks | Why |
 |---|---|---|
