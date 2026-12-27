@@ -70,7 +70,7 @@ directly. Such a record enters with its own provenance and the same version.
 
 ## Seen with the game running, and not yet seen
 
-Seen on build 5.0 with one ship and the English language:
+Seen on build 5.0 with two ships and the English language:
 
 - `contract_id` does not match the contract identifiers of the game data; title and giver do.
 - `LocationName.id` is a record name, not a GUID; `display_name` matches the localised name.
@@ -78,7 +78,10 @@ Seen on build 5.0 with one ship and the English language:
 - Abandoning a contract and ceasing to track it look the same.
 - An event can be missing (a seat was left without one), and quantum travel can skip `ALIGNING` or the
   destination. Consumers read the state, not only the events.
+- A death sends `ACTOR_DOWNED` and `ACTOR_DEAD`. `ACTOR_RESPAWN` was never sent: the character has no data for
+  about a second and is then somewhere else. A respawn that the player asks for sends no event.
+- In open space the location is only the system and its star.
+- A new passphrase ends the open stream.
 
 **Unverified:** what is sent when a contract fails or expires; whether accepting the same contract twice keeps
-`contract_id`; death and respawn events; a new passphrase while a stream is open; other languages; the
-rule for a completed contract beyond a single case.
+`contract_id`; a death by a weapon or a fall; other languages; the rule for a completed contract beyond a single case.
