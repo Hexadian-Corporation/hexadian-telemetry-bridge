@@ -54,7 +54,7 @@ class Guard(unittest.TestCase):
         self.assertEqual(self.problems(), [])
 
     def test_a_new_tag_needs_a_review_and_the_crates(self) -> None:
-        self.edit("crates/schema/sdk.toml", 'tag = "sc-5.0.4"', 'tag = "sc-9.9.9"')
+        self.edit("crates/schema/sdk.toml", 'tag = "sc-5.0.5"', 'tag = "sc-9.9.9"')
         self.assertEqual(len(self.problems()), 4)
 
     def test_a_build_must_be_three_numbers(self) -> None:

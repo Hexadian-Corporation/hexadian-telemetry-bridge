@@ -35,9 +35,9 @@ tower = { version = "0.5", default-features = false, features = ["util"] }
 windows-sys = "0.101"
 
 # The official SDK. The tag is also in `crates/schema/sdk.toml`; `scripts/schema_guard.py` compares them.
-sc-telemetry-proto = { git = "https://github.com/cig-oss/starcitizen-sdk", tag = "sc-5.0.4" }
-sc-telemetry-client = { git = "https://github.com/cig-oss/starcitizen-sdk", tag = "sc-5.0.4" }
-sc-telemetry-mock = { git = "https://github.com/cig-oss/starcitizen-sdk", tag = "sc-5.0.4" }
+sc-telemetry-proto = { git = "https://github.com/cig-oss/starcitizen-sdk", tag = "sc-5.0.5" }
+sc-telemetry-client = { git = "https://github.com/cig-oss/starcitizen-sdk", tag = "sc-5.0.5" }
+sc-telemetry-mock = { git = "https://github.com/cig-oss/starcitizen-sdk", tag = "sc-5.0.5" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

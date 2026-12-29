@@ -967,8 +967,8 @@ dependencies = [
 
 [[package]]
 name = "sc-telemetry-client"
-version = "0.2.0"
-source = "git+https://github.com/cig-oss/starcitizen-sdk?tag=sc-5.0.4#6142464dc436238ea2b69ba714de5605272742ea"
+version = "0.2.1"
+source = "git+https://github.com/cig-oss/starcitizen-sdk?tag=sc-5.0.5#00ce583d9a1788de2fa23da08b6840db21c7c2a0"
 dependencies = [
  "sc-telemetry-proto",
  "thiserror",
@@ -979,8 +979,8 @@ dependencies = [
 
 [[package]]
 name = "sc-telemetry-mock"
-version = "0.2.0"
-source = "git+https://github.com/cig-oss/starcitizen-sdk?tag=sc-5.0.4#6142464dc436238ea2b69ba714de5605272742ea"
+version = "0.2.1"
+source = "git+https://github.com/cig-oss/starcitizen-sdk?tag=sc-5.0.5#00ce583d9a1788de2fa23da08b6840db21c7c2a0"
 dependencies = [
  "bytes",
  "http",
@@ -997,8 +997,8 @@ dependencies = [
 
 [[package]]
 name = "sc-telemetry-proto"
-version = "0.2.0"
-source = "git+https://github.com/cig-oss/starcitizen-sdk?tag=sc-5.0.4#6142464dc436238ea2b69ba714de5605272742ea"
+version = "0.2.1"
+source = "git+https://github.com/cig-oss/starcitizen-sdk?tag=sc-5.0.5#00ce583d9a1788de2fa23da08b6840db21c7c2a0"
 dependencies = [
  "prost",
  "tonic",

@@ -175,8 +175,8 @@ developers, in English, and never repeats received values.
 
 ```json
 {"type":"challenge","version":1,"nb":"<base64url>","proof":"<base64url>"}
-{"type":"welcome","bridge_version":"0.1.0","sdk_tag":"sc-5.0.4","schema":"sc.game.telemetry.v1","signals":["actor.state.tracked_contract"],"passphrase":"missing","epoch":"e_7a","store_recovered":false}
-{"type":"status","state":"streaming","game_build":"5.0.205.33738","sdk_tag":"sc-5.0.4","remembered":false}
+{"type":"welcome","bridge_version":"0.1.0","sdk_tag":"sc-5.0.5","schema":"sc.game.telemetry.v1","signals":["actor.state.tracked_contract"],"passphrase":"missing","epoch":"e_7a","store_recovered":false}
+{"type":"status","state":"streaming","game_build":"5.0.205.33738","sdk_tag":"sc-5.0.5","remembered":false}
 {"type":"frame","n":41,"received_at_ms":1798051200000,"dropped":0,"fields":{"vehicle.state.class_name":"ANVL_Asgard"}}
 {"type":"ok","id":1}
 {"type":"store.put.done","id":4,"outcome":"kept_existing","version":1,"written_by":"https://blueprints.hexadian.com","next":121}

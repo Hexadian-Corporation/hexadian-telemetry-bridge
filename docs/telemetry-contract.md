@@ -9,7 +9,7 @@ in the same folder.
 
 | Item | Value | Source |
 |---|---|---|
-| SDK tag | `sc-5.0.4`, for game release Alpha 5.0.0 | `SDK_VERSION.md:5` |
+| SDK tag | `sc-5.0.5`, for game release Alpha 5.0.0 | `SDK_VERSION.md:5` |
 | Schema package | `sc.game.telemetry.v1` | `api:3` |
 | Compatibility | Each SDK release matches one game version; schemas may change between patches without notice | `SCHEMAS.md:3`, `SCHEMAS.md:16` |
 
@@ -17,7 +17,7 @@ in the same folder.
 
 | Fact | Source |
 |---|---|
-| `GameTelemetryService`, on `127.0.0.1:2942` by default, native gRPC over plaintext HTTP/2 | `api:77`, `crates/sc-telemetry-client/src/lib.rs:7`, `crates/sc-telemetry-client/src/conn.rs:18` |
+| `GameTelemetryService`, on `127.0.0.1:2942` by default, native gRPC over plaintext HTTP/2 | `api:77`, `crates/sc-telemetry-client/src/lib.rs:7`, `crates/sc-telemetry-client/src/conn.rs:25` |
 | `TelemetryStream` sends a frame about every 50 ms | `api:9`, `api:78` |
 | `TelemetryStreamRequest` is empty: a client cannot choose fields or rate | `api:7` |
 | Every call carries `authorization: Bearer <passphrase>` | `api:72` |
